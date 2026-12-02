@@ -16,7 +16,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 input,select{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 130px}
 .big{width:100%;min-height:60px;font-size:20px;background:#1f6feb}
-.link{display:flex;flex-direction:column;gap:8px}.link .t{font-weight:600;display:flex;gap:8px;align-items:center}.link .u{color:var(--mu);font-size:14px;word-break:break-all}
+.link{display:flex;flex-direction:column;gap:8px}.link .t{font-weight:600;display:flex;gap:8px;align-items:center}.link .u{color:var(--mu);font-size:14px;word-break:break-all}.ico{width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:6px}.mark{color:var(--mu);font-weight:400;font-size:13px}.res{font-size:14px;margin:4px 0;line-height:1.4}
 .link .row>*{flex:1 1 90px}.fav{flex:0 0 48px!important;font-size:22px;padding:0}
 .hint{color:var(--mu);font-size:14px}.hint a{color:var(--ac)}
 #pad{width:100%;height:380px;background:#f6f3e8;border-radius:12px;touch-action:pan-y;display:block}
@@ -50,7 +50,7 @@ details.as .m{display:flex;flex-direction:column;gap:6px;margin-top:6px}.tag{fon
 <div class="row"><button class="sec" id="exp">Exportar cópia (JSON)</button><button class="sec" id="imp">Importar cópia</button><input type="file" id="impf" accept="application/json,.json" hidden></div></div>
 
 <h2>Melhores links encontrados <small id="bcnt"></small></h2>
-<div class="card"><p class="hint" style="margin-top:0">Junta os teus links guardados com o que a aranha encontra aqui e na <a href="index.html">página 1</a>. A lista cresce para baixo, ordenada do melhor para o pior. A pontuação é uma heurística (HTTPS, domínio conhecido, favorito, sem IP), não é uma análise de segurança. Os links da página 1 são de um site simulado e aparecem assinalados.</p>
+<div class="card"><p class="hint" style="margin-top:0">Junta os teus links guardados e os favoritos (estrela) da <a href="index.html">página 1</a> com o que a aranha encontra. A lista cresce para baixo, ordenada do melhor para o pior. A pontuação é uma heurística (HTTPS, domínio conhecido, favorito, sem IP), não é uma análise de segurança. Os links da página 1 são de um site simulado e aparecem assinalados.</p>
 <p class="hint">O Osiris é outro site; os modos "maritime", "flights" e "cctv" são parâmetros de camadas que podem mudar sem aviso.</p>
 <div class="row"><button class="sec" id="bclr" style="flex:0 1 220px">Limpar encontrados</button></div></div>
 <div id="best"></div>
@@ -120,22 +120,32 @@ $('clr').onclick=()=>{const os=strokes,oi=img;strokes=[];img=null;draw();localSt
 $('png').onclick=()=>{const o=document.createElement('canvas');o.width=C.width;o.height=C.height;const g=o.getContext('2d');g.fillStyle='#f6f3e8';g.fillRect(0,0,o.width,o.height);g.drawImage(C,0,0);o.toBlob(b=>dl(b,'notas-'+new Date().toISOString().slice(0,10)+'.png'),'image/png')};
 const sv=localStorage.getItem(PK);if(sv){img=new Image();img.onload=draw;img.src=sv}
 let lw=0;addEventListener('resize',()=>{if(C.clientWidth!==lw){lw=C.clientWidth;size()}});lw=C.clientWidth;size();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=13').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=14').catch(()=>{});
 </script>
-<script src="gc-common.js?v=13"></script>
+<script src="gc-common.js?v=14"></script>
 <script>
 (()=>{const FK='gc_found_v1',$=id=>document.getElementById(id);let shown=new Set();
 const col=s=>s>=80?'#1a7f37':s>=60?'#0969da':s>=40?'#9a6700':'#cf222e';
-function data(){let F=[];try{F=JSON.parse(localStorage.getItem(FK)||'[]')}catch(e){}const m=new Map(),G=GCX.getGoal(),g=G?G.g.toLowerCase():'';
- (JSON.parse(localStorage.getItem('gc_links_v1')||'[]')).forEach(l=>m.set(l.u,{t:l.t,u:l.u,fav:!!l.f,src:'guardado'}));
- F.forEach(f=>{if(!f||!f.url)return;if(f.objetivo&&(!g||f.objetivo.toLowerCase()!==g))return;const demo=/simulado/.test(f.origem||''),cu=GCX.canon(f.url);if(!m.has(cu))m.set(cu,{t:f.titulo||cu,u:cu,demo,src:f.objetivo?f.fonte:(f.origem||'crawler'),goal:f.objetivo,res:f.resumo})});
- return[...m.values()].map(x=>{const S=GCX.safety(x.u,x);if(g&&(x.goal||(x.t+' '+x.u+' '+(x.res||'')).toLowerCase().includes(g))){S.s=Math.min(100,S.s+10);S.why=S.why.concat('+10 sobre o objetivo «'+G.g+'»');x.hit=1}return{...x,...S}}).sort((a,b)=>(b.hit||0)-(a.hit||0)||b.s-a.s||a.t.localeCompare(b.t,'pt')).slice(0,80)}
-function row(x){const d=document.createElement('div');d.className='card';d.innerHTML='<div class="bl"><div class="sc"></div><div class="b"><div class="t" style="font-weight:600"></div><div class="u hint" style="word-break:break-all"></div><div class="why"></div><div class="row" style="margin-top:8px"><a class="btn" target="_blank" rel="noopener">Abrir</a><details class="as"><summary>Abrir como…</summary><div class="m"></div></details><button class="sec cp">Copiar</button></div></div></div>';
- d.querySelector('.sc').textContent=x.s;d.querySelector('.sc').style.background=col(x.s);d.querySelector('.t').textContent=x.t;const tg=document.createElement('span');tg.className='tag';tg.textContent=x.demo?'simulado':x.src;d.querySelector('.t').appendChild(tg);
- d.querySelector('.u').textContent=x.u;d.querySelector('.why').textContent='Porquê: '+x.why.join(' · ');const a=d.querySelector('a.btn');
- if(x.demo){a.removeAttribute('href');a.textContent='Não existe (simulado)';a.className='btn sec';a.setAttribute('aria-disabled','true')}else a.href=x.u;
+function data(){let F=[];try{F=JSON.parse(localStorage.getItem(FK)||'[]')}catch(e){}const m=new Map(),G=GCX.hasUserGoal&&GCX.hasUserGoal()?GCX.getGoal():null,g=G?G.g.toLowerCase():'',q=G?G.g:'';
+ (GCX.listSaved?GCX.listSaved():JSON.parse(localStorage.getItem('gc_links_v1')||'[]')).forEach(l=>{const u=GCX.canon(l.u);m.set(u,{t:l.t,u:u,fav:!!l.f,src:'guardado'})});
+ F.forEach(f=>{if(!f||!f.url)return;if(f.objetivo&&(!g||f.objetivo.toLowerCase()!==g))return;const demo=/simulado/.test(f.origem||''),cu=GCX.canon(f.url);if(!m.has(cu))m.set(cu,{t:f.titulo||cu,u:cu,demo,src:f.objetivo?f.fonte:(f.origem||'crawler'),goal:f.objetivo,res:f.resumo});else if(f.resumo&&!m.get(cu).res)m.get(cu).res=f.resumo});
+ return[...m.values()].map(x=>{const fav=!!x.fav||(GCX.isFav&&GCX.isFav(x.u)),R=GCX.rank?GCX.rank(q,x.u,{t:x.t,s:x.res,demo:!!x.demo,fav}):{sc:(GCX.safety(x.u,x).s),c:'verde',why:GCX.safety(x.u,x).why,rel:0,seg:GCX.safety(x.u,x).s};
+  const hit=!!q&&R.rel>=25;return{...x,fav,opened:GCX.isOpened&&GCX.isOpened(x.u),s:R.sc,rel:R.rel,why:R.why,hit,host:GCX.hostOf?GCX.hostOf(x.u):'',ico:(x.demo||(GCX.isOnion&&GCX.isOnion(x.u)))?'':(GCX.favicon?GCX.favicon(x.u):'')}}).sort((a,b)=>(b.hit||0)-(a.hit||0)||b.s-a.s||a.t.localeCompare(b.t,'pt')).slice(0,80)}
+function row(x){const d=document.createElement('div');d.className='card';d.innerHTML='<div class="bl"><div class="sc"></div><div class="b"><div class="t" style="font-weight:600"></div><div class="u hint" style="word-break:break-all"></div><div class="res"></div><div class="why"></div><div class="row" style="margin-top:8px"><button type="button" class="sec fav"></button><a class="btn" target="_blank" rel="noopener">Abrir</a><details class="as"><summary>Abrir como…</summary><div class="m"></div></details><button class="sec cp">Copiar</button></div></div></div>';
+ const onion=GCX.isOnion&&GCX.isOnion(x.u);
+ d.querySelector('.sc').textContent=x.s;d.querySelector('.sc').style.background=col(x.s);
+ const tEl=d.querySelector('.t');if(x.ico){const im=document.createElement('img');im.className='ico';im.width=18;im.height=18;im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.src=x.ico;im.onerror=()=>im.remove();tEl.appendChild(im)}
+ tEl.appendChild(document.createTextNode(x.t));
+ if(x.opened){const mk=document.createElement('span');mk.className='mark';mk.textContent=' · aberto';tEl.appendChild(mk)}
+ const tg=document.createElement('span');tg.className='tag';tg.textContent=x.demo?'simulado':x.src;tEl.appendChild(tg);
+ d.querySelector('.u').textContent=(x.host?x.host+' · ':'')+x.u;if(x.res)d.querySelector('.res').textContent=String(x.res).slice(0,180);
+ d.querySelector('.why').textContent='Porquê: '+x.why.join(' · ');const a=d.querySelector('a.btn');
+ if(x.demo||onion){a.removeAttribute('href');a.textContent=onion?'.onion — só no Tor':'Não existe (simulado)';a.className='btn sec';a.setAttribute('aria-disabled','true')}
+ else{a.href=x.u;a.addEventListener('click',()=>{if(GCX.markOpened)GCX.markOpened(x.u)})}
+ const fv=d.querySelector('.fav');fv.textContent=x.fav?'★':'☆';fv.setAttribute('aria-label',x.fav?'Tirar dos favoritos':'Marcar favorito');fv.setAttribute('aria-pressed',!!x.fav);
+ fv.onclick=()=>{if(GCX.toggleFav)GCX.toggleFav(x.t,x.u);last='';render()};
  const m=d.querySelector('.m');const add=(t,h)=>{const e=document.createElement('a');e.className='btn sec';e.target='_blank';e.rel='noopener';e.href=h;e.textContent=t;m.appendChild(e)};
- if(!x.demo)add('Novo separador',x.u);add('Verificar no VirusTotal',GCX.vt(x.u));GCX.osirisLinks().forEach(([t,h])=>add(t+' (outro site)',h));
+ if(!x.demo&&!onion)add('Novo separador',x.u);add('Verificar no VirusTotal',GCX.vt(x.u));GCX.osirisLinks().forEach(([t,h])=>add(t+' (outro site)',h));
  d.querySelector('.cp').onclick=async()=>{await GCX.copy(x.u);const b=d.querySelector('.cp');b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar',1500)};return d}
 let last='';function render(){const D=data(),k=D.map(x=>x.u+x.s).join('|');if(k===last)return;last=k;const B=$('best');B.innerHTML='';
  D.forEach((x,i)=>{const r=row(x);if(!shown.has(x.u)&&shown.size){r.style.borderColor='var(--ac)';r.dataset.new='1'}B.appendChild(r)});shown=new Set(D.map(x=>x.u));
@@ -147,7 +157,7 @@ $('gf').onsubmit=e=>{e.preventDefault();const w=$('goalIn').value.trim();if(!w)r
 $('goalClr').onclick=()=>{$('goalIn').value='';GCX.setGoal('');last='';render()};
 addEventListener('gc-goal',()=>{last='';render();gst()});addEventListener('gc-goal-status',gst);gst();
 $('bclr').onclick=()=>{localStorage.removeItem(FK);last='';render()};
-addEventListener('storage',e=>{if(e.key===FK||e.key==='gc_links_v1')render()});addEventListener('gc-found',render);
+addEventListener('storage',e=>{if(e.key===FK||e.key==='gc_links_v1'||e.key==='gc_opened_v1')render()});addEventListener('gc-found',render);addEventListener('gc-fav',()=>{last='';render()});addEventListener('gc-opened',()=>{last='';render()});
 new MutationObserver(()=>setTimeout(render,80)).observe($('list'),{childList:true});setInterval(()=>{if(!document.hidden)render()},3000);render()})();
 </script>
 <script src="crawler.js"></script></body></html>

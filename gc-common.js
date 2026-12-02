@@ -54,6 +54,53 @@ function canon(u){try{const x=new URL(String(u||'').trim());if(x.protocol!=='htt
  x.hash='';x.hostname=x.hostname.replace(/^www\./i,'').toLowerCase();
  [...x.searchParams.keys()].forEach(k=>{if(/^(utm_|ref$|fbclid|gclid|mc_|yclid|igshid|_ga|_gl)/i.test(k))x.searchParams.delete(k)});
  x.pathname=(x.pathname.replace(/\/{2,}/g,'/').replace(/\/+$/,'')||'/');return x.href}catch(e){return String(u||'')}}
+const GH='gc_goal_hist_v1',GO='gc_opened_v1',LK='gc_links_v1';
+const SYN=[['porta','portas','door','doors','gate','gates','portal','portals','portao','portoes','gateway'],
+['janela','janelas','window','windows'],['livro','livros','book','books','obra','obras'],
+['cidade','cidades','city','cities','vila'],['navio','navios','ship','ships','barco','barcos','boat','boats'],
+['aviao','avioes','plane','planes','aircraft','airplane','aeronave','voo','flight','flights'],
+['casa','casas','house','houses','home','homes','habitacao'],['agua','water','mar','sea','ocean','oceano'],
+['ponte','bridge','bridges'],['rio','river','rivers'],['montanha','mountain','mountains','serra'],
+['ilha','island','islands'],['escola','escolas','school','schools','ensino','educacao','education'],
+['universidade','university','college','faculdade'],['saude','health','medicina','medicine','medico'],
+['lei','leis','law','laws','legal','direito'],['guerra','war','conflito','conflict','batalha','battle'],
+['musica','music','cancao','cancoes','song','songs'],['filme','filmes','movie','movies','cinema','film','films'],
+['jogo','jogos','game','games'],['historia','history','historico','historical'],
+['ciencia','science','cientifico','scientific'],['computador','computer','computers','informatica'],
+['mapa','map','maps','cartografia'],['comida','food','alimento','cozinhar','cooking'],
+['arte','art','arts','artista','artist'],['pessoa','person','people','gente'],
+['crianca','criancas','child','children','kid','kids'],['trabalho','work','emprego','job','jobs'],
+['internet','web'],['aranha','spider','spiders','crawler','rastreio','rastreador']];
+const SYNMAP=(()=>{const m={};SYN.forEach(g=>g.forEach(w=>{m[w]=g}));return m})();
+function fold(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function expand(w){const a=new Set([w]);(SYNMAP[w]||[]).forEach(x=>a.add(x));if(w.length>3&&w.endsWith('s'))a.add(w.slice(0,-1));else if(w.length>2)a.add(w+'s');return [...a]}
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./i,'').toLowerCase()}catch(e){return ''}}
+function isOnion(u){return /\.onion$/i.test(hostOf(u)||u)}
+function favicon(u){const h=hostOf(u);return(!h||/\.onion$/i.test(h))?'':'https://icons.duckduckgo.com/ip3/'+h+'.ico'}
+function relevance(q,t,s,u){q=fold(q);const why=[];if(!q)return{r:0,why:['sem termo']};
+ const title=fold(t),sum=fold(s),url=fold(u).replace(/https?|www/g,' ');
+ const words=q.split(/\s+/).filter(w=>w.length>=2);let r=16,hits=0;
+ if(q.length>=3&&title.includes(q)){r+=40;why.push('+40 frase no título')}
+ else if(q.length>=3&&sum.includes(q)){r+=18;why.push('+18 frase no resumo')}
+ words.forEach(w=>{const alts=expand(w),inT=alts.some(a=>title.includes(a)),inS=alts.some(a=>sum.includes(a)),inU=alts.some(a=>url.includes(a));
+  if(inT){r+=22;hits++;why.push('+22 «'+w+'» no título')}else if(inS){r+=10;hits++;why.push('+10 «'+w+'» no resumo')}else if(inU){r+=6;hits++;why.push('+6 «'+w+'» no endereço')}else{r-=18;why.push('−18 sem «'+w+'»')}});
+ if(!hits){r-=22;why.push('−22 irrelevante para o objetivo')}
+ if(sum.length>40){r+=6;why.push('+6 tem descrição')}
+ return{r:Math.max(0,Math.min(100,r)),why}}
+function rank(q,url,o){o=o||{};const S=safety(url,{demo:!!o.demo,fav:!!o.fav});const R=relevance(q,o.t||o.titulo||'',o.s||o.resumo||o.res||'',url);
+ let sc=q?Math.round(S.s*.4+R.r*.6):S.s;if(o.demo)sc=Math.round(sc*.45);if(o.fav)sc=Math.min(100,sc+8);
+ let c;if(S.s<40||(q&&R.r<25))c='vermelho';else if(S.s<60||(q&&R.r<45))c='azul';else if(q&&R.r>=70&&S.s>=70)c='dourado';else c='verde';
+ return{sc:Math.max(0,Math.min(100,sc)),c,seg:S.s,rel:R.r,why:S.why.concat(R.why)}}
+function getHist(){try{const a=JSON.parse(localStorage.getItem(GH));return(Array.isArray(a)?a:[]).map(x=>String(x||'').trim()).filter(x=>x&&!isDefaultGoal(x)).filter((x,i,arr)=>arr.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).slice(0,8)}catch(e){return[]}}
+function pushHist(g){g=String(g||'').trim();if(!g||isDefaultGoal(g))return;try{localStorage.setItem(GH,JSON.stringify([g,...getHist().filter(x=>x.toLowerCase()!==g.toLowerCase())].slice(0,8)))}catch(e){}emit('gc-hist')}
+function getOpened(){try{const a=JSON.parse(localStorage.getItem(GO));return Array.isArray(a)?a:[]}catch(e){return[]}}
+function isOpened(u){const cu=canon(u);return!!cu&&getOpened().includes(cu)}
+function markOpened(u){const cu=canon(u);if(!cu)return;try{localStorage.setItem(GO,JSON.stringify([cu,...getOpened().filter(x=>x!==cu)].slice(0,400)))}catch(e){}emit('gc-opened')}
+function listSaved(){try{const a=JSON.parse(localStorage.getItem(LK));return Array.isArray(a)?a.filter(x=>x&&x.u):[]}catch(e){return[]}}
+function isFav(u){const cu=canon(u);return!!cu&&listSaved().some(x=>x.f&&canon(x.u)===cu)}
+function toggleFav(t,u){const cu=canon(u);if(!cu)return false;let L=listSaved(),i=L.findIndex(x=>canon(x.u)===cu);
+ if(i>=0){L[i].f=!L[i].f;if(t&&!L[i].t)L[i].t=t}else L.unshift({t:t||cu,u:cu,f:true});
+ try{localStorage.setItem(LK,JSON.stringify(L.slice(0,200)))}catch(e){}emit('gc-fav');return isFav(cu)}
 function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const have=new Set(F.map(x=>canon(x.url)));items.forEach(x=>{const u=canon(x.u);if(!u||have.has(u))return;have.add(u);F.push({k:u,titulo:x.t,url:u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
  localStorage.setItem(FK,JSON.stringify(F.slice(-400)));emit('gc-found')}catch(e){}}
 let gAC,gT;
@@ -61,11 +108,14 @@ function runGoal(g){clearTimeout(gT);if(gAC)gAC.abort();g=String(g||'').trim();i
  const put=()=>{if(sig.aborted)return;try{localStorage.setItem(GS,JSON.stringify(st))}catch(e){}emit('gc-goal-status')};SRC.forEach(([n])=>st.src[n]={s:'a procurar…'});put();
  const all=[];await searchAll(g,sig,(n,v,r)=>{if(sig.aborted)return;st.src[n]=v;if(r){all.push(...r);storeFound(g,r)}st.n=all.length;put()});
  if(sig.aborted)return;st.state=all.length+' links';st.done=Date.now();put()},200)}
+function stopGoal(){if(gAC)gAC.abort();clearTimeout(gT);gAC=null;const G=getGoal(),st=getStatus()||{};
+ putStatus({g:G&&G.g,state:'parado'+(st.n?' · '+st.n+' links':''),src:st.src||{},n:st.n||0,done:Date.now(),stopped:1})}
+function isSearching(){try{const st=getStatus();return!!(st&&st.g&&!st.done&&!st.stopped)}catch(e){return false}}
 function putStatus(o){try{localStorage.setItem(GS,JSON.stringify(Object.assign({t:Date.now()},o)))}catch(e){}emit('gc-goal-status')}
 function setGoal(w,o){w=String(w||'').trim();o=o||{};const cur=getGoal();
  if(!w){try{localStorage.removeItem(GK);localStorage.removeItem(GS);localStorage.removeItem(GU)}catch(e){}if(gAC)gAC.abort();clearTimeout(gT);emit('gc-goal');return}
  if(!o.force&&w===(cur&&cur.g||'')&&hasUserGoal()){if(!o.noRun)runGoal(w);return}
- try{localStorage.setItem(GK,JSON.stringify({g:w,t:Date.now()}));if(!o.noUser)localStorage.setItem(GU,'1')}catch(e){}
+ try{localStorage.setItem(GK,JSON.stringify({g:w,t:Date.now()}));if(!o.noUser){localStorage.setItem(GU,'1');pushHist(w)}}catch(e){}
  emit('gc-goal');if(!o.noRun)runGoal(w);else{if(gAC)gAC.abort();clearTimeout(gT);putStatus({g:w,state:'a procurar (página 3)…',src:{}})}}
 /* Só procura quando o utilizador manda: Procurar, Enter ou ditado (compositionend). Não arranca no load nem no blur. */
 function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{};const on=typeof opts.onApply==='function'?opts.onApply:null;let t,lock=0,comp=0;
@@ -83,21 +133,21 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v13';
+const VER='v14';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v13')return;sessionStorage.setItem('gc_sw_rel','v13')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v14')return;sessionStorage.setItem('gc_sw_rel','v14')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=13').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=14').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
-window.GCX={safety,osirisLinks,vt,copy,strip,canon,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,storeFound,putStatus,bindGoal,registerSW,VER};
+window.GCX={safety,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
 function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
  b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
  b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);
