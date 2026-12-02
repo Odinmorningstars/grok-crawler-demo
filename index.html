@@ -259,7 +259,7 @@
   </div>
   <div id="hud">
     <span>modo: <b id="hMode">automático</b></span><span>entrada: <b id="hIn">—</b></span>
-    <span>estado: <b id="hState">a explorar</b></span><span>pressão: <b id="hP">—</b></span>
+    <span>estado: <b id="hState">À espera do objetivo</b></span><span>pressão: <b id="hP">—</b></span>
     <span>detetados: <b id="hSeen">0</b>/<span id="hTot">0</span> · visitados: <b id="hVis">0</b></span><span>Grok: <b id="hGrok">0</b></span>
   </div>
 </div>
@@ -347,7 +347,7 @@
 
   // ---------- Estado ----------
   const S = { x:80, y:300, vx:0, vy:0, ang:0, angT:0, t:0, R:160, Rbase:160, target:null, mode:'busca', pause:0, grokCount:0, sweepAng:0,
-    speed:1, paused:false, nLinks:40, siteNo:0, ordem:0, visCount:0, sonar:0, trail:[], anchor:null, rebuilding:false };
+    speed:1, paused:false, waiting:true, nLinks:40, siteNo:0, ordem:0, visCount:0, sonar:0, trail:[], anchor:null, rebuilding:false };
   const nStored = +store.get('gc2.links'); if ([20,40,80].includes(nStored)) S.nLinks = nStored;
   let links = [], edges = [];
   const particles = [], pulses = [], ripples = [];
@@ -549,6 +549,7 @@
   }
   function resetSite(msg){
     S.target = null; S.visCount = 0; S.lastGrokAt = null; S.finalGrok = false; S.pause = 0; S.rebuilding = false;
+    if (S.waiting) { if (msg) log(msg, true); return; }
     buildSite(); if (msg) log(msg, true);
   }
   // reorganiza os links existentes (mantém estado e classificação) quando a zona livre muda
@@ -721,7 +722,7 @@
     const rec = l.rec || (l.rec = { site:S.siteNo, ordem:++S.ordem, hora:new Date().toISOString() });
     Object.assign(rec, { titulo:p.ti, texto:p.t, url:p.u, tipo:A.t, pontuacao:A.score, objetivo:$('goal').value, positivos:A.pros.slice(), alertas:A.cons.slice() });
     if (!history.includes(rec)) history.push(rec);
-    try { const F = JSON.parse(localStorage.getItem('gc_found_v1') || '[]'), k = p.u + '|' + p.ti; const i = F.findIndex(x => x.k === k); const it = { k, titulo:p.ti, url:p.u, classe:A.t, pontuacao:A.score, hora:Date.now(), origem:'crawler (página 1, site simulado)' }; if (i >= 0) F.splice(i, 1); F.unshift(it); localStorage.setItem('gc_found_v1', JSON.stringify(F.slice(0, 300))); } catch (_) {}
+    try { if (window.GCX && GCX.hasUserGoal && GCX.hasUserGoal()) { const F = JSON.parse(localStorage.getItem('gc_found_v1') || '[]'), k = p.u + '|' + p.ti; const i = F.findIndex(x => x.k === k); const it = { k, titulo:p.ti, url:p.u, classe:A.t, pontuacao:A.score, hora:Date.now(), origem:'crawler (página 1, site simulado)' }; if (i >= 0) F.splice(i, 1); F.unshift(it); localStorage.setItem('gc_found_v1', JSON.stringify(F.slice(0, 300))); } } catch (_) {}
     if (!re) {
       pulses.push({ x:l.cx, y:l.cy, r:0, c:hexRgb(c) });
       burst(l.cx, l.cy, hexRgb(c), A.t === 'perfeito' ? 42 : A.t === 'mau' ? 16 : 20, A.t === 'perfeito' ? 3.4 : 2.4);
@@ -1039,7 +1040,10 @@
     S.R += (rT - S.R) * .16; if (Math.abs(rT - S.R) < .3) S.R = rT;
     S.R = clamp(S.R, R_MIN, R_MAX);
 
-    if (S.mode === 'manual') {
+    if (S.waiting) {
+      S.vx *= .82; S.vy *= .82; S.target = null;
+      setTxt('hState', 'À espera do objetivo');
+    } else if (S.mode === 'manual') {
       // centro = posição exata da caneta/dedo/rato (precisão), a aranha só suaviza a orientação
       S.vx = clamp(P.x - P.px, -6, 6); S.vy = clamp(P.y - P.py, -6, 6);
       S.x = P.x; S.y = P.y; P.px = P.x; P.py = P.y; S.target = null;
@@ -1075,9 +1079,10 @@
     if (!RM && S.t % 2 === 0 && spd > .4) { S.trail.push({ x:S.x, y:S.y, t:S.t }); if (S.trail.length > 46) S.trail.shift(); }
     while (S.trail.length && S.t - S.trail[0].t > 92) S.trail.shift();
 
-    // deteção no raio
+    // deteção no raio (só depois do objectivo)
     let newly = 0; const fresh = [];
-    if (S.mode === 'manual') {
+    if (S.waiting) { /* à espera: não lê nem marca links */ }
+    else if (S.mode === 'manual') {
       if (moving) {
         links.forEach(l => { if (!l.visited && Math.hypot(l.cx-S.x, l.cy-S.y) < S.R && touchLink(l)) newly++; });
         const g = grok.getBoundingClientRect(), inG = Math.hypot(g.left+g.width/2-S.x, g.top+g.height/2-S.y) < S.R;
@@ -1338,7 +1343,13 @@
     ctx.lineCap = 'butt';
 
     // pausa
-    if (S.paused) {
+    if (S.waiting) {
+      const tx = (free.x0 + free.x1)/2, ty = free.y0 + 18, msg = 'À espera do objetivo · escreve e toca em Procurar';
+      ctx.font = '600 14px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+      const w = ctx.measureText(msg).width + 28;
+      ctx.fillStyle = `rgba(${TH.acc},.92)`; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - w/2, ty - 4, w, 30, 15); else ctx.rect(tx - w/2, ty - 4, w, 30); ctx.fill();
+      ctx.fillStyle = '#06231b'; ctx.fillText(msg, tx, ty + 16);
+    } else if (S.paused) {
       const tx = (free.x0 + free.x1)/2, ty = free.y0 + 18, msg = '⏸ PAUSADO · Espaço ou ▶ para continuar';
       ctx.font = '600 14px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
       const w = ctx.measureText(msg).width + 28;
@@ -1518,13 +1529,24 @@
   setSpeed(1);
   renderLegend(); setMode('busca'); computeLayout(); lastOrient = portrait;
   S.x = free.x0 + 70; S.y = free.y0 + 70; legs.forEach(g => { g.foot.x = S.x; g.foot.y = S.y; });
-  buildSite(); log('crawler v2 iniciado · desktop + iPad + Apple Pencil', true);
+  function beginFromGoal(){
+    if (!S.waiting) return;
+    S.waiting = false; S.target = null; S.pause = 0;
+    if (!links.length) buildSite();
+    const g = window.GCX && GCX.getGoal && GCX.getGoal();
+    setTxt('hState', g ? 'a explorar «' + g.g + '»' : 'a explorar');
+    log(g ? 'objetivo «' + g.g + '»: a aranha começa a procurar' : 'a aranha começa a procurar', true);
+    miniDirty = true;
+  }
+  S.waiting = true;
+  log('À espera do objetivo — escreve um termo e toca em Procurar', true);
+  setTxt('hState', 'À espera do objetivo');
   if (store.get('gc2.intro') !== '1') showIntro(true);
   requestAnimationFrame(loop);
 
   // gancho para testes automáticos (não interfere com o uso normal)
   window.__grokCrawler = { S, P, get links(){ return links; }, get edges(){ return edges; }, history, hidden, particles,
-    step, draw, drawMini, frameTick, buildReport, exportar, setTheme, setPaused, setSpeed, setCount, setMode, resetSite, applyFilter, showIntro, renderTop5 };
+    step, draw, drawMini, frameTick, buildReport, exportar, setTheme, setPaused, setSpeed, setCount, setMode, resetSite, applyFilter, showIntro, renderTop5, beginFromGoal };
 })();
 </script>
 <button id="gclTab" type="button" aria-expanded="false" aria-controls="gclDr" aria-label="Abrir lista de links detetados">🔗 Links <span id="gclN">0</span></button>
@@ -1638,31 +1660,31 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js?v=12"></script>
+<script src="gc-common.js?v=13"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
-function paintGoalLive(){const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.getGoal(),S=GCX.getStatus();
- if(!G){el.textContent='Escreve ou dita um termo e toca em Procurar.';return}
+function paintGoalLive(){const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.hasUserGoal()?GCX.getGoal():null,S=GCX.getStatus();
+ if(!G){el.textContent='À espera do objetivo. Escreve um termo e toca em Procurar.';return}
  if(!S||S.g!==G.g){el.textContent='Objetivo: «'+G.g+'» · à espera';return}
  const errs=S.src?Object.entries(S.src).filter(([,v])=>v&&v.err).map(([n,v])=>n+': '+v.s):[];
  if(!S.done){el.textContent='A procurar «'+G.g+'»…'+(S.n?' '+S.n+' já encontrados':'');return}
  el.textContent=(S.n||0)+' links encontrados para «'+G.g+'»'+(errs.length?' · falhou: '+errs.join('; '):'');}
-if(g)GCX.bindGoal(g,{ms:450,onApply:(w,how)=>{paintGoalLive();if(how==='boot')return;open_(true);try{list.scrollTop=0}catch(e){}}});
+if(g)GCX.bindGoal(g,{onApply:(w,how)=>{paintGoalLive();if(how==='enter'||how==='compose'){try{if(window.__grokCrawler&&__grokCrawler.beginFromGoal)__grokCrawler.beginFromGoal()}catch(e){}open_(true);try{list.scrollTop=0}catch(e){}}}});
 ['gc-goal','gc-goal-status','gc-found'].forEach(n=>addEventListener(n,paintGoalLive));paintGoalLive();
 const K={vermelho:'#ff4d4d',azul:'#5ab8ff',verde:'#4be08a',dourado:'#ffd24a'},NM={vermelho:'Vermelho',azul:'Azul',verde:'Verde',dourado:'Dourado'},MAP={mau:'vermelho',medio:'azul',bom:'verde',perfeito:'dourado'};
 const off=new Set(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tab=$('gclTab'),dr=$('gclDr'),bd=$('gclBd'),list=$('gclL');
-function items(){let F=[];try{F=JSON.parse(localStorage.getItem('gc_found_v1')||'[]')}catch(e){}const G=GCX.getGoal(),gg=G&&G.g.toLowerCase(),seen=new Set();
+function items(){if(!GCX.hasUserGoal())return[];let F=[];try{F=JSON.parse(localStorage.getItem('gc_found_v1')||'[]')}catch(e){}const G=GCX.getGoal(),gg=G&&G.g.toLowerCase(),seen=new Set();
  return F.filter(x=>{if(!x||!x.url)return false;const cu=GCX.canon(x.url);if(seen.has(cu))return false;seen.add(cu);const demo=/simulado/.test(x.origem||'');
-  if(demo)return true;if(!gg)return !x.objetivo;return !x.objetivo||String(x.objetivo).toLowerCase()===gg}).map(x=>{const demo=/simulado/.test(x.origem||''),S=GCX.safety(x.url,{demo});let c=MAP[x.classe]||x.classe;
+  if(demo)return true;return !x.objetivo||String(x.objetivo).toLowerCase()===gg}).map(x=>{const demo=/simulado/.test(x.origem||''),S=GCX.safety(x.url,{demo});let c=MAP[x.classe]||x.classe;
   if(!K[c]){const hit=gg&&((x.titulo||'')+(x.resumo||'')).toLowerCase().includes(gg);c=S.s<40?'vermelho':S.s<60?'azul':(hit&&S.s>=80?'dourado':'verde')}
   const sc=demo?Math.round(S.s*.4+(x.pontuacao||0)*.6):S.s;return{...x,demo,c,sc,why:S.why}}).sort((a,b)=>b.sc-a.sc||(b.pontuacao||0)-(a.pontuacao||0))}
 let last='';function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};I.forEach(x=>cnt[x.c]++);$('gclN').textContent=I.length;
  if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c).join('|')+[...off].join();if(key===last)return;last=key;
  $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
- const V=I.filter(x=>!off.has(x.c));$('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'';
+ const V=I.filter(x=>!off.has(x.c));$('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=GCX.hasUserGoal()&&G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'Escreve um objetivo e toca em Procurar';
  list.innerHTML=V.slice(0,200).map(x=>`<li style="--k:${K[x.c]}"><span class="sc">${x.sc}</span>`+(x.demo?`<span class="o" role="note"><b>${esc(x.titulo)}</b><small>${esc(x.url)} · site simulado, não abre</small></span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.titulo)}</b><small>${esc(x.url)}${x.fonte?' · '+esc(x.fonte):''}</small></a>`)
-  +`<details><summary>Abrir como…</summary>${x.demo?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)} (outro site)</a>`).join('')}</details></li>`).join('')||'<li style="--k:#444"><span class="o" role="note"><b>Ainda nada detetado.</b></span></li>';
+  +`<details><summary>Abrir como…</summary>${x.demo?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)} (outro site)</a>`).join('')}</details></li>`).join('')||'<li style="--k:#444"><span class="o" role="note"><b>'+(GCX.hasUserGoal()?'Ainda nada detetado.':'Escreve um objetivo e toca em Procurar')+'</b></span></li>';
  syncGraph(V)}
 /* Grafo force-directed dos links reais por domínio (código próprio, Verlet simples). Um toque = ir ao grupo, nunca abre todos. */
 const Gcv=$('gclG'),Gtx=Gcv.getContext('2d');

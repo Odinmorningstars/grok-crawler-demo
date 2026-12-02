@@ -38,10 +38,18 @@ const SRC=[
 ['Hacker News',8,async (q,sig)=>(await j(sig,`https://hn.algolia.com/api/v1/search?query=${E(q)}&hitsPerPage=8&tags=story`)).hits.filter(x=>x.url||x.objectID).map(x=>({t:x.title||x.story_title||'(sem título)',u:x.url||'https://news.ycombinator.com/item?id='+x.objectID,s:(x.points||0)+' pontos'}))]];
 
 async function searchAll(q,sig,cb){await Promise.allSettled(SRC.map(async([n,a,f])=>{try{const raw=await f(q,sig);const r=(Array.isArray(raw)?raw:[]).filter(x=>x&&x.u).map(x=>({...x,src:n,auth:a}));cb(n,{s:r.length+' resultados',ok:1,n:r.length},r)}catch(e){cb(n,{s:'erro ('+e.message+')',err:1},null)}}))}
-const GK='gc_goal_v1',GS='gc_goal_status_v1',FK='gc_found_v1';
+const GK='gc_goal_v1',GS='gc_goal_status_v1',FK='gc_found_v1',GU='gc_goal_user_v1';
+const DEFAULT_GOALS=/^(web\s*crawler|webcrawler|crawler|spider)$/i;
+function isDefaultGoal(g){return DEFAULT_GOALS.test(String(g||'').trim().toLowerCase().replace(/\s+/g,' '))}
 function getGoal(){try{const g=JSON.parse(localStorage.getItem(GK));return g&&g.g?g:null}catch(e){return null}}
 function getStatus(){try{return JSON.parse(localStorage.getItem(GS))}catch(e){return null}}
+function hasUserGoal(){try{return localStorage.getItem(GU)==='1'&&!!getGoal()}catch(e){return false}}
 function emit(n){dispatchEvent(new Event(n))}
+function migrateGoal(){const G=getGoal(),user=(()=>{try{return localStorage.getItem(GU)==='1'}catch(e){return false}})();
+ if(user&&G&&!isDefaultGoal(G.g))return;
+ try{const F=JSON.parse(localStorage.getItem(FK)||'[]');const keep=F.filter(x=>{if(!x||!x.url)return false;if(x.objetivo&&(!user||isDefaultGoal(x.objetivo)))return false;if(/simulado/.test(x.origem||'')&&(!user||isDefaultGoal(x.objetivo)))return false;return true});localStorage.setItem(FK,JSON.stringify(keep))}catch(e){}
+ try{localStorage.removeItem(GK);localStorage.removeItem(GS);localStorage.removeItem(GU)}catch(e){}
+ emit('gc-goal');emit('gc-found');emit('gc-goal-status')}
 function canon(u){try{const x=new URL(String(u||'').trim());if(x.protocol!=='http:'&&x.protocol!=='https:')return x.href;
  x.hash='';x.hostname=x.hostname.replace(/^www\./i,'').toLowerCase();
  [...x.searchParams.keys()].forEach(k=>{if(/^(utm_|ref$|fbclid|gclid|mc_|yclid|igshid|_ga|_gl)/i.test(k))x.searchParams.delete(k)});
@@ -54,41 +62,42 @@ function runGoal(g){clearTimeout(gT);if(gAC)gAC.abort();g=String(g||'').trim();i
  const all=[];await searchAll(g,sig,(n,v,r)=>{if(sig.aborted)return;st.src[n]=v;if(r){all.push(...r);storeFound(g,r)}st.n=all.length;put()});
  if(sig.aborted)return;st.state=all.length+' links';st.done=Date.now();put()},200)}
 function putStatus(o){try{localStorage.setItem(GS,JSON.stringify(Object.assign({t:Date.now()},o)))}catch(e){}emit('gc-goal-status')}
-function setGoal(w,o){w=String(w||'').trim();const cur=getGoal();if(!(o&&o.force)&&w===(cur&&cur.g||''))return; if(!w){localStorage.removeItem(GK);localStorage.removeItem(GS);if(gAC)gAC.abort();clearTimeout(gT);emit('gc-goal');return}
- localStorage.setItem(GK,JSON.stringify({g:w,t:Date.now()}));emit('gc-goal');if(!(o&&o.noRun))runGoal(w);else{if(gAC)gAC.abort();clearTimeout(gT);putStatus({g:w,state:'a procurar (página 3)…',src:{}})}}
-/* Liga um <input> ao objetivo. iPad: input, compositionend (ditado), keyup, change, blur, Enter e submit do form. */
-function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{};const ms=opts.ms|0||450;const on=typeof opts.onApply==='function'?opts.onApply:null;let t,lock=0,comp=0;
- const apply=(how)=>{clearTimeout(t);const w=String(el.value||'').trim();if(!w){if(getGoal())setGoal('');return}
-  if(how==='enter'){if(lock)return;lock=1;setTimeout(()=>lock=0,400)}
-  const cur=getGoal();if(w===(cur&&cur.g||'')){if(how==='enter'||how==='blur'){if(how==='enter')runGoal(w);if(on)on(w,how)}return}
+function setGoal(w,o){w=String(w||'').trim();o=o||{};const cur=getGoal();
+ if(!w){try{localStorage.removeItem(GK);localStorage.removeItem(GS);localStorage.removeItem(GU)}catch(e){}if(gAC)gAC.abort();clearTimeout(gT);emit('gc-goal');return}
+ if(!o.force&&w===(cur&&cur.g||'')&&hasUserGoal()){if(!o.noRun)runGoal(w);return}
+ try{localStorage.setItem(GK,JSON.stringify({g:w,t:Date.now()}));if(!o.noUser)localStorage.setItem(GU,'1')}catch(e){}
+ emit('gc-goal');if(!o.noRun)runGoal(w);else{if(gAC)gAC.abort();clearTimeout(gT);putStatus({g:w,state:'a procurar (página 3)…',src:{}})}}
+/* Só procura quando o utilizador manda: Procurar, Enter ou ditado (compositionend). Não arranca no load nem no blur. */
+function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{};const on=typeof opts.onApply==='function'?opts.onApply:null;let t,lock=0,comp=0;
+ const apply=(how)=>{clearTimeout(t);const w=String(el.value||'').trim();if(!w)return;
+  if(how!=='enter'&&how!=='compose')return; /* input/blur/change não disparam a procura */
+  if(lock)return;lock=1;setTimeout(()=>lock=0,400);
+  const cur=getGoal();if(w===(cur&&cur.g||'')&&hasUserGoal()){runGoal(w);if(on)on(w,how);return}
   setGoal(w);if(on)on(w,how)};
- const soon=()=>{if(comp)return;clearTimeout(t);t=setTimeout(()=>apply('input'),ms)};
  el.addEventListener('compositionstart',()=>{comp=1;clearTimeout(t)});
- el.addEventListener('compositionend',()=>{comp=0;soon();setTimeout(()=>apply('input'),ms)});
- el.addEventListener('input',soon);
- el.addEventListener('keyup',e=>{if(e.isComposing||comp)return;if(e.key==='Enter')return;soon()});
- el.addEventListener('change',()=>{clearTimeout(t);apply('change')});
- el.addEventListener('blur',()=>{if(comp)return;clearTimeout(t);apply('blur')});
+ el.addEventListener('compositionend',()=>{comp=0;clearTimeout(t);t=setTimeout(()=>apply('compose'),200)});
  el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();clearTimeout(t);apply('enter');el.blur()}});
+ el.addEventListener('search',e=>{e.preventDefault();clearTimeout(t);apply('enter')});
  const form=el.form||el.closest('form');
  if(form&&!form._gcBound){form._gcBound=1;form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();clearTimeout(t);apply('enter');el.blur();return false})}
- addEventListener('gc-goal',()=>{const G=getGoal();if(document.activeElement!==el)el.value=G?G.g:''});
- const G0=getGoal();if(G0&&document.activeElement!==el)el.value=G0.g;
- else if(opts.seed!==false&&String(el.value||'').trim()&&!G0){/* só semente se o campo já tiver texto E ainda não houver objetivo guardado */}
+ addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
+ const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v12';
+const VER='v13';
+migrateGoal();
+addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v12')return;sessionStorage.setItem('gc_sw_rel','v12')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v13')return;sessionStorage.setItem('gc_sw_rel','v13')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=12').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=13').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
-window.GCX={safety,osirisLinks,vt,copy,strip,canon,SRC,searchAll,getGoal,getStatus,setGoal,runGoal,storeFound,putStatus,bindGoal,registerSW,VER};
+window.GCX={safety,osirisLinks,vt,copy,strip,canon,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,storeFound,putStatus,bindGoal,registerSW,VER};
 function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
  b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
  b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);

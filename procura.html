@@ -41,7 +41,7 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 <p>Abre a mesma procura no Ahmia. Os endereços .onion só abrem num browser com Tor (ex.: Onion Browser no iPad, Tor Browser no computador); no Safari normal não funcionam.</p>
 <div class="row"><a class="btn" id="ahm" target="_blank" rel="noopener noreferrer">Procurar no Ahmia</a><button class="sec" id="ahmo">Copiar endereço .onion do Ahmia</button></div><p class="hint" id="ahmm"></p></div>
 </main>
-<script src="gc-common.js?v=12"></script>
+<script src="gc-common.js?v=13"></script>
 <script>
 const $=id=>document.getElementById(id),SK='gc_search_v1',AHMIA_ONION='http://juhanurmihxlp77nkq76byazcldy2hlmovfu2epvl5ankdibsot4csyd.onion/search/?q=';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -77,7 +77,10 @@ function ahm(q){$('ahm').href='https://ahmia.fi/search/?q='+E(q);$('ahm').datase
 $('ahmo').onclick=async()=>{const q=$('ahm').dataset.q||$('q').value;await GCX.copy(AHMIA_ONION+E(q));$('ahmm').textContent='Copiado. Cola no Onion Browser / Tor Browser.'};
 document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{st.ord=b.dataset.o;save();render()});
 $('f').onsubmit=e=>{e.preventDefault();clearTimeout(deb);$('q').blur();search($('q').value)};
-$('q').addEventListener('input',()=>{clearTimeout(deb);const w=$('q').value.trim();if(!w)return;deb=setTimeout(()=>search(w),450)});
-hist();ahm(st.last?st.last.q:'');if(st.last)$('q').value=st.last.q;render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12').catch(()=>{});
+$('q').addEventListener('compositionend',()=>{clearTimeout(deb);const w=$('q').value.trim();if(w)deb=setTimeout(()=>search(w),200)});
+hist();ahm('');
+const last=st.last&&st.last.q,user=window.GCX&&GCX.hasUserGoal&&GCX.hasUserGoal(),cur=user&&GCX.getGoal();
+if(cur)$('q').value=cur.g;else if(last&&!(GCX.isDefaultGoal&&GCX.isDefaultGoal(last)))$('q').value=last;
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=13').catch(()=>{});
 </script></body></html>

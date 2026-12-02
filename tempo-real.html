@@ -98,5 +98,5 @@ document.addEventListener('visibilitychange',()=>document.hidden?stop():start())
 const net=()=>{$('off').style.display=navigator.onLine?'none':'block'};addEventListener('online',()=>{net();start()});addEventListener('offline',net);net();
 let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth===lw)return;lw=innerWidth;drawMap(trail[trail.length-1]);if(windData)chart($('wind'),...windData,'km/h','#58a6ff');if(waveData)chart($('wave'),...waveData,'m','#3fb950')});
 showLoc();drawMap();start();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=13').catch(()=>{});
 </script></body></html>
