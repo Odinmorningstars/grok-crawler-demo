@@ -845,7 +845,7 @@
   const penActive = () => P.down && P.type === 'pen' || performance.now() - penSeenT < 1200;
   const touches = new Map();                                 // dedos no palco (para pinça / toque a dois)
   let pinch = null, twoTap = null;
-  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro'));
+  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav'));
 
   function setRBase(v, show){
     const old = S.Rbase; S.Rbase = clamp(Math.round(v), R_MIN, R_MAX);
@@ -1102,21 +1102,23 @@
     setTxt('hP', P.type === 'pen' ? (P.down ? Math.round(P.pressure*100) + '%' : 'a pairar') : P.type === 'touch' ? 'raio fixo' : '—');
     if (S.rFlash > 0) S.rFlash--;
 
-    // patas: passos com elevação, grupos alternados (tetrápode)
+    // patas: passo tetrápode desfasado + IK (inspirado em marcha procedural, código próprio)
     const gaitRate = 8 / clamp(.6 + spd*.25, .6, 2.2);
-    const gaitPhase = ((S.t / gaitRate) | 0) % 2;
+    S.leanX = (S.leanX || 0) * .82 + S.vx * .1;
+    S.leanY = (S.leanY || 0) * .82 + S.vy * .1;
     legs.forEach(g => {
+      const gaitPhase = (((S.t + g.k * 3) / gaitRate) | 0) % 2;
       const a = S.ang + g.side*(Math.PI/2) - g.base*g.side;
       const reach = 36 + Math.abs(g.k - 1.5) * 3;
       const hx = S.x + Math.cos(a)*reach + S.vx*9, hy = S.y + Math.sin(a)*reach + S.vy*9;
       const dist = Math.hypot(hx-g.foot.x, hy-g.foot.y);
       if (dist > 240) { g.foot.x = hx; g.foot.y = hy; g.p = 1; g.lift = 0; }   // saltos grandes (caneta levantada e pousada noutro sítio)
-      else if (g.p >= 1 && dist > 18 && (gaitPhase === g.phase || dist > 44)) { g.sx = g.foot.x; g.sy = g.foot.y; g.tx = hx; g.ty = hy; g.p = 0; }
+      else if (g.p >= 1 && dist > 16 && (gaitPhase === g.phase || dist > 44)) { g.sx = g.foot.x; g.sy = g.foot.y; g.tx = hx; g.ty = hy; g.p = 0; }
       if (g.p < 1) {
-        g.tx += (hx - g.tx) * .3; g.ty += (hy - g.ty) * .3;
-        g.p = Math.min(1, g.p + .13 * clamp(.8 + spd*.15, .8, 2));
-        const e = ease(g.p); g.foot.x = lerp(g.sx, g.tx, e); g.foot.y = lerp(g.sy, g.ty, e);
-        g.lift = Math.sin(g.p * Math.PI) * (5 + Math.min(6, dist*.12));
+        g.tx += (hx - g.tx) * .28; g.ty += (hy - g.ty) * .28;
+        g.p = Math.min(1, g.p + .11 * clamp(.8 + spd*.15, .8, 2));
+        const e = g.p * g.p * (3 - 2 * g.p); g.foot.x = lerp(g.sx, g.tx, e); g.foot.y = lerp(g.sy, g.ty, e);
+        g.lift = Math.sin(g.p * Math.PI) * (6 + Math.min(8, dist*.14));
       } else g.lift = 0;
     });
 
@@ -1158,9 +1160,11 @@
     const d = clamp(dRaw, Math.abs(L1 - L2) + 1, L1 + L2 - .5), a = Math.atan2(dy, dx);
     const th = Math.acos(clamp((L1*L1 + d*d - L2*L2) / (2*L1*d), -1, 1));
     const k1x = hx + Math.cos(a - th)*L1, k1y = hy + Math.sin(a - th)*L1, k2x = hx + Math.cos(a + th)*L1, k2y = hy + Math.sin(a + th)*L1;
-    // patas da frente dobram para a frente, as de trás para trás
+    // joelho para fora do corpo + ligeiramente à frente/trás conforme a pata
+    const outx = -Math.sin(S.ang)*g.side, outy = Math.cos(S.ang)*g.side;
     const fwd = g.k < 2 ? 1 : -1, hxv = Math.cos(S.ang), hyv = Math.sin(S.ang);
-    return ((k1x - hx)*hxv + (k1y - hy)*hyv) * fwd > ((k2x - hx)*hxv + (k2y - hy)*hyv) * fwd ? [k1x, k1y] : [k2x, k2y];
+    const score = (kx, ky) => (kx-hx)*outx + (ky-hy)*outy + .35*fwd*((kx-hx)*hxv + (ky-hy)*hyv);
+    return score(k1x, k1y) > score(k2x, k2y) ? [k1x, k1y] : [k2x, k2y];
   }
 
   function draw(){
@@ -1312,7 +1316,7 @@
       ctx.beginPath(); arc(kx, ky, 1.7, 0, TAU); arc(fx, fy, .9, 0, TAU); ctx.fill();
     });
     // corpo
-    ctx.save(); ctx.translate(S.x, S.y - bob); ctx.rotate(S.ang);
+    ctx.save(); ctx.translate(S.x + (S.leanX||0)*2, S.y - bob + (S.leanY||0)*2); ctx.rotate(S.ang + (S.leanX||0)*.015);
     const br = 1 + (RM ? 0 : Math.sin(S.t*.11)*.035);
     const bgr = ctx.createRadialGradient(-15, -4, 1, -11, 0, 15);
     bgr.addColorStop(0, `rgba(${TH.star},.35)`); bgr.addColorStop(1, TH.body);
@@ -1529,6 +1533,8 @@
 <div id="gclF" role="group" aria-label="Filtrar por cor"></div>
 <p class="gclHint">Ordem: melhor → pior (heurística de segurança + pontuação do crawler; não é uma análise). Toca num link para o abrir num separador novo — um de cada vez. Os links do site simulado não existem na internet.</p>
 <div id="gclS"></div>
+<canvas id="gclG" width="360" height="168" aria-label="Grafo dos domínios dos links reais"></canvas>
+<p class="gclHint" id="gclGH">Grafo por domínio · toca num nó para ir a esses links (não os abre todos).</p>
 <ol id="gclL"></ol>
 </aside>
 <style>
@@ -1585,6 +1591,8 @@
 #gclF button[aria-pressed=false]{opacity:.4;border-style:dashed}
 #gclF button:active{transform:scale(.97)}
 .gclHint{font-size:12px;line-height:1.4;opacity:.7;margin:0 0 8px;flex-shrink:0}
+#gclG{width:100%;height:168px;flex-shrink:0;touch-action:none;background:#0d1117;border:1px solid #2a3240;border-radius:10px;margin:0 0 4px;display:block;-webkit-user-select:none;user-select:none}
+#gclGH{margin:0 0 8px}
 #gclS{font-size:13px;color:#ffd24a;margin-bottom:8px;flex-shrink:0;min-height:1.2em}
 #gclL{
   list-style:none;margin:0;padding:0 4px 8px 0;flex:1;min-height:0;
@@ -1634,7 +1642,7 @@ const K={vermelho:'#ff4d4d',azul:'#5ab8ff',verde:'#4be08a',dourado:'#ffd24a'},NM
 const off=new Set(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tab=$('gclTab'),dr=$('gclDr'),bd=$('gclBd'),list=$('gclL');
 function items(){let F=[];try{F=JSON.parse(localStorage.getItem('gc_found_v1')||'[]')}catch(e){}const G=GCX.getGoal(),gg=G&&G.g.toLowerCase(),seen=new Set();
- return F.filter(x=>{if(!x||!x.url||seen.has(x.url))return false;seen.add(x.url);const demo=/simulado/.test(x.origem||'');
+ return F.filter(x=>{if(!x||!x.url)return false;const cu=GCX.canon(x.url);if(seen.has(cu))return false;seen.add(cu);const demo=/simulado/.test(x.origem||'');
   if(demo)return true;if(!gg)return !x.objetivo;return !x.objetivo||String(x.objetivo).toLowerCase()===gg}).map(x=>{const demo=/simulado/.test(x.origem||''),S=GCX.safety(x.url,{demo});let c=MAP[x.classe]||x.classe;
   if(!K[c]){const hit=gg&&((x.titulo||'')+(x.resumo||'')).toLowerCase().includes(gg);c=S.s<40?'vermelho':S.s<60?'azul':(hit&&S.s>=80?'dourado':'verde')}
   const sc=demo?Math.round(S.s*.4+(x.pontuacao||0)*.6):S.s;return{...x,demo,c,sc,why:S.why}}).sort((a,b)=>b.sc-a.sc||(b.pontuacao||0)-(a.pontuacao||0))}
@@ -1643,8 +1651,49 @@ let last='';function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0
  $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
  const V=I.filter(x=>!off.has(x.c));$('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'';
  list.innerHTML=V.slice(0,200).map(x=>`<li style="--k:${K[x.c]}"><span class="sc">${x.sc}</span>`+(x.demo?`<span class="o" role="note"><b>${esc(x.titulo)}</b><small>${esc(x.url)} · site simulado, não abre</small></span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.titulo)}</b><small>${esc(x.url)}${x.fonte?' · '+esc(x.fonte):''}</small></a>`)
-  +`<details><summary>Abrir como…</summary>${x.demo?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)} (outro site)</a>`).join('')}</details></li>`).join('')||'<li style="--k:#444"><span class="o" role="note"><b>Ainda nada detetado.</b></span></li>'}
-function open_(o){dr.hidden=!o;tab.hidden=o;bd.hidden=!o;tab.setAttribute('aria-expanded',o?'true':'false');bd.setAttribute('aria-hidden',o?'false':'true');if(o){last='';paint(1);try{list.scrollTop=0}catch(e){}}}
+  +`<details><summary>Abrir como…</summary>${x.demo?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)} (outro site)</a>`).join('')}</details></li>`).join('')||'<li style="--k:#444"><span class="o" role="note"><b>Ainda nada detetado.</b></span></li>';
+ syncGraph(V)}
+/* Grafo force-directed dos links reais por domínio (código próprio, Verlet simples). Um toque = ir ao grupo, nunca abre todos. */
+const Gcv=$('gclG'),Gtx=Gcv.getContext('2d');
+let Gnodes=[],Gloop=0,Gdrag=null,Gdown=null;
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./i,'')}catch(e){return ''}}
+function syncGraph(V){const real=(V||[]).filter(x=>!x.demo),m=new Map();
+ real.forEach(x=>{const h=hostOf(x.url);if(!h)return;const o=m.get(h)||{id:h,n:0,c:x.c,sc:0};o.n++;o.sc+=x.sc;m.set(h,o)});
+ const cssW=Gcv.clientWidth||320;if(Gcv.width!==cssW)Gcv.width=cssW;
+ const W=Gcv.width,H=Gcv.height,old=new Map(Gnodes.map(n=>[n.id,n]));
+ const arr=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,24);
+ Gnodes=arr.map((o,i)=>{const p=old.get(o.id),ang=-Math.PI/2+i/Math.max(arr.length,1)*Math.PI*2;
+  return{id:o.id,n:o.n,c:K[o.c]||'#8fa0b8',x:p?p.x:W/2+Math.cos(ang)*80,y:p?p.y:H/2+Math.sin(ang)*52,vx:p?p.vx:0,vy:p?p.vy:0}});
+ const gh=$('gclGH');if(gh)gh.textContent=arr.length?('Grafo: '+arr.length+' domínios · toca num nó para ir a esses links (não os abre todos).'):'Grafo por domínio · aparece quando há links reais.';
+ if(!dr.hidden&&!Gloop)Gloop=requestAnimationFrame(tickGraph)}
+function tickGraph(){if(dr.hidden){Gloop=0;return}const W=Gcv.width,H=Gcv.height,cx=W/2,cy=H/2,N=Gnodes,rest=Math.min(W,H)*0.32;
+ for(let i=0;i<N.length;i++){const a=N[i],dx=a.x-cx,dy=a.y-cy,d=Math.hypot(dx,dy)||1;
+  a.vx+=(cx+dx/d*rest-a.x)*0.012;a.vy+=(cy+dy/d*rest-a.y)*0.012;
+  for(let j=i+1;j<N.length;j++){const b=N[j],ex=b.x-a.x,ey=b.y-a.y,ed=Math.hypot(ex,ey)||1,min=30+Math.sqrt(a.n*b.n)*2;
+   if(ed<min){const f=(min-ed)*0.05;a.vx-=ex/ed*f;a.vy-=ey/ed*f;b.vx+=ex/ed*f;b.vy+=ey/ed*f}}
+  if(Gdrag!==a){a.vx*=0.86;a.vy*=0.86;a.x=Math.min(W-18,Math.max(18,a.x+a.vx));a.y=Math.min(H-18,Math.max(18,a.y+a.vy))}}
+ Gtx.clearRect(0,0,W,H);Gtx.strokeStyle='#2a3240';Gtx.lineWidth=1;
+ N.forEach(n=>{Gtx.beginPath();Gtx.moveTo(cx,cy);Gtx.lineTo(n.x,n.y);Gtx.stroke()});
+ Gtx.fillStyle='#ffd24a';Gtx.beginPath();Gtx.arc(cx,cy,11,0,Math.PI*2);Gtx.fill();
+ Gtx.fillStyle='#0d1117';Gtx.font='9px -apple-system,system-ui,sans-serif';Gtx.textAlign='center';Gtx.textBaseline='middle';Gtx.fillText('obj',cx,cy);
+ N.forEach(n=>{const r=Math.max(16,Math.min(22,10+n.n*0.6));
+  Gtx.fillStyle=n.c;Gtx.beginPath();Gtx.arc(n.x,n.y,r,0,Math.PI*2);Gtx.fill();
+  Gtx.fillStyle='#0d1117';Gtx.font='11px -apple-system,system-ui,sans-serif';Gtx.fillText(String(n.n),n.x,n.y);
+  Gtx.fillStyle='#e6edf3';Gtx.font='10px -apple-system,system-ui,sans-serif';
+  const lab=n.id.replace(/^(pt\.)/,'').slice(0,18);Gtx.fillText(lab,n.x,n.y+r+9)});
+ Gloop=requestAnimationFrame(tickGraph)}
+function gxy(e){const r=Gcv.getBoundingClientRect();return{x:(e.clientX-r.left)*(Gcv.width/r.width),y:(e.clientY-r.top)*(Gcv.height/r.height)}}
+function nearest(p){let b=null,bd=28,cx=Gcv.width/2,cy=Gcv.height/2;
+ if(Math.hypot(p.x-cx,p.y-cy)<24)return{id:'__obj',n:0};
+ Gnodes.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<Math.max(24,16+n.n)&&d<bd){bd=d;b=n}});return b}
+function goDomain(id){if(id==='__obj'){list.scrollTop=0;return}
+ const li=[...list.querySelectorAll('li')].find(el=>{const a=el.querySelector('a.o,span.o small,a.o small');const t=a?a.textContent:el.textContent;return t&&t.indexOf(id)>=0});
+ if(li)try{li.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
+Gcv.addEventListener('pointerdown',e=>{e.preventDefault();Gcv.setPointerCapture(e.pointerId);const p=gxy(e);Gdown={x:p.x,y:p.y,n:nearest(p)};Gdrag=Gdown.n&&Gdown.n.id!=='__obj'?Gdown.n:null},{passive:false});
+Gcv.addEventListener('pointermove',e=>{if(!Gdrag)return;const p=gxy(e);Gdrag.x=p.x;Gdrag.y=p.y;Gdrag.vx=Gdrag.vy=0},{passive:true});
+Gcv.addEventListener('pointerup',e=>{const p=gxy(e),n=Gdown&&Gdown.n;const tap=Gdown&&Math.hypot(p.x-Gdown.x,p.y-Gdown.y)<10;Gdrag=Gdown=null;if(tap&&n)goDomain(n.id)},{passive:true});
+Gcv.addEventListener('pointercancel',()=>{Gdrag=Gdown=null},{passive:true});
+function open_(o){dr.hidden=!o;tab.hidden=o;bd.hidden=!o;tab.setAttribute('aria-expanded',o?'true':'false');bd.setAttribute('aria-hidden',o?'false':'true');if(o){last='';paint(1);try{list.scrollTop=0}catch(e){}if(!Gloop)Gloop=requestAnimationFrame(tickGraph);if(window.__grokCrawler&&__grokCrawler.showIntro)try{__grokCrawler.showIntro(false)}catch(e){}}else{Gloop=0}}
 /* Abrir/fechar e filtros: dedo ou Pencil — só tap/click (a barra não desenha) */
 tab.addEventListener('click',e=>{e.preventDefault();open_(true)});
 $('gclX').addEventListener('click',e=>{e.preventDefault();open_(false)});
@@ -1678,6 +1727,7 @@ dr.addEventListener('touchmove',e=>{
 dr.addEventListener('touchstart',e=>{const t=e.touches[0];dr._tx=t.clientX;dr._ty=t.clientY},{passive:true});
 dr.addEventListener('touchend',()=>{dr._tx=dr._ty=0},{passive:true});
 ['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>{if(!dr.hidden){paint(1);try{if(n==='gc-goal')list.scrollTop=0}catch(e){}}else paint()}));
+window.__gclGraph={get nodes(){return Gnodes},goDomain,syncGraph};
 setInterval(()=>{if(!document.hidden)paint()},1500);paint();})();
 </script>
 </body>

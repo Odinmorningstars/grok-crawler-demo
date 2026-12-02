@@ -1,6 +1,6 @@
 /* Partilhado pelas páginas 2 e 3: pontuação transparente (heurística, não é uma verificação). */
 (function(){
-const KNOWN=/(^|\.)(wikipedia\.org|wikidata\.org|wikimedia\.org|archive\.org|github\.com|github\.io|openlibrary\.org|crossref\.org|doi\.org|openalex\.org|ycombinator\.com|virustotal\.com|osirisai\.live|gov|edu|europa\.eu|gov\.pt|pt)$/i;
+const KNOWN=/(^|\.)(wikipedia\.org|wikidata\.org|wikimedia\.org|wiktionary\.org|archive\.org|github\.com|github\.io|openlibrary\.org|crossref\.org|doi\.org|openalex\.org|ycombinator\.com|virustotal\.com|osirisai\.live|gov|edu|europa\.eu|gov\.pt|pt)$/i;
 const BADTLD=/\.(zip|mov|xyz|top|click|link|work|gq|tk|ml|cf|ga|rest|country|loan|kim|cam)$/i;
 function safety(u,o){o=o||{};const why=[];let s=50,x;
  try{x=new URL(u)}catch(e){return{s:0,why:['endereço inválido']}}
@@ -31,6 +31,9 @@ const SRC=[
 ['Internet Archive',15,async (q,sig)=>(await j(sig,`https://archive.org/advancedsearch.php?q=${E(q)}&fl[]=identifier&fl[]=title&fl[]=description&rows=10&output=json`)).response.docs.map(x=>({t:strip(Array.isArray(x.title)?x.title[0]:x.title)||x.identifier,u:'https://archive.org/details/'+x.identifier,s:strip(Array.isArray(x.description)?x.description[0]:x.description).slice(0,200)}))],
 ['Open Library',14,async (q,sig)=>(await j(sig,`https://openlibrary.org/search.json?q=${E(q)}&limit=10&fields=key,title,author_name,first_publish_year`)).docs.map(x=>({t:x.title,u:'https://openlibrary.org'+x.key,s:[(x.author_name||[]).slice(0,2).join(', '),x.first_publish_year].filter(Boolean).join(' · ')}))],
 ['Crossref (artigos)',14,async (q,sig)=>(await j(sig,`https://api.crossref.org/works?query=${E(q)}&rows=8&select=DOI,title,container-title`)).message.items.map(x=>({t:(x.title||[])[0]||x.DOI,u:'https://doi.org/'+x.DOI,s:(x['container-title']||[])[0]||''}))],
+['OpenAlex (artigos)',14,async (q,sig)=>{const d=await j(sig,`https://api.openalex.org/works?search=${E(q)}&per-page=8&select=id,doi,display_name,publication_year,primary_location&mailto=odinmorningstars@users.noreply.github.com`);
+  return (d.results||[]).map(x=>{const doi=String(x.doi||'').replace(/^https?:\/\/doi\.org\//i,''),loc=x.primary_location||{},u=doi?('https://doi.org/'+doi):(loc.landing_page_url||x.id);const src=loc.source&&loc.source.display_name;
+   return{t:strip(x.display_name)||u,u,s:[src,x.publication_year].filter(Boolean).join(' · ')}})}],
 ['GitHub',10,async (q,sig)=>(await j(sig,`https://api.github.com/search/repositories?q=${E(q)}&per_page=8`)).items.map(x=>({t:x.full_name,u:x.html_url,s:(x.description||'')+' · ★'+x.stargazers_count}))],
 ['Hacker News',8,async (q,sig)=>(await j(sig,`https://hn.algolia.com/api/v1/search?query=${E(q)}&hitsPerPage=8&tags=story`)).hits.filter(x=>x.url||x.objectID).map(x=>({t:x.title||x.story_title||'(sem título)',u:x.url||'https://news.ycombinator.com/item?id='+x.objectID,s:(x.points||0)+' pontos'}))]];
 
@@ -39,7 +42,11 @@ const GK='gc_goal_v1',GS='gc_goal_status_v1',FK='gc_found_v1';
 function getGoal(){try{const g=JSON.parse(localStorage.getItem(GK));return g&&g.g?g:null}catch(e){return null}}
 function getStatus(){try{return JSON.parse(localStorage.getItem(GS))}catch(e){return null}}
 function emit(n){dispatchEvent(new Event(n))}
-function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const have=new Set(F.map(x=>x.url));items.forEach(x=>{if(have.has(x.u))return;have.add(x.u);F.push({k:x.u,titulo:x.t,url:x.u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
+function canon(u){try{const x=new URL(String(u||'').trim());if(x.protocol!=='http:'&&x.protocol!=='https:')return x.href;
+ x.hash='';x.hostname=x.hostname.replace(/^www\./i,'').toLowerCase();
+ [...x.searchParams.keys()].forEach(k=>{if(/^(utm_|ref$|fbclid|gclid|mc_|yclid|igshid|_ga|_gl)/i.test(k))x.searchParams.delete(k)});
+ x.pathname=(x.pathname.replace(/\/{2,}/g,'/').replace(/\/+$/,'')||'/');return x.href}catch(e){return String(u||'')}}
+function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const have=new Set(F.map(x=>canon(x.url)));items.forEach(x=>{const u=canon(x.u);if(!u||have.has(u))return;have.add(u);F.push({k:u,titulo:x.t,url:u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
  localStorage.setItem(FK,JSON.stringify(F.slice(-400)));emit('gc-found')}catch(e){}}
 let gAC,gT;
 function runGoal(g){clearTimeout(gT);if(gAC)gAC.abort();g=String(g||'').trim();if(!g)return;gT=setTimeout(async()=>{gAC=new AbortController();const sig=gAC.signal,st={g,state:'a procurar…',src:{},n:0,t:Date.now()};
@@ -65,5 +72,10 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  const G0=getGoal();if(G0){if(document.activeElement!==el)el.value=G0.g}else if(String(el.value||'').trim()&&opts.seed!==false){setGoal(el.value)}
 }
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
-window.GCX={safety,osirisLinks,vt,copy,strip,SRC,searchAll,getGoal,getStatus,setGoal,runGoal,storeFound,putStatus,bindGoal};
+window.GCX={safety,osirisLinks,vt,copy,strip,canon,SRC,searchAll,getGoal,getStatus,setGoal,runGoal,storeFound,putStatus,bindGoal};
+function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
+ b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
+ b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);
+ const on=()=>{b.style.display=navigator.onLine?'none':'block'};addEventListener('online',on);addEventListener('offline',on);on()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',offlineBar);else offlineBar();
 })();
