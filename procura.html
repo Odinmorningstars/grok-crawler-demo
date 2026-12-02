@@ -23,7 +23,7 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 #hist button{flex:0 1 auto;min-height:40px}
 </style><style id="gcnavcss">#gcnav{position:sticky;top:0;z-index:9;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;margin:-8px 0 8px;background:var(--bg,#0d1117)}#gcnav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;font:600 15px -apple-system,system-ui,sans-serif;border:1px solid var(--bd,#30363d);color:var(--tx,#e6edf3);background:var(--card,#161b22)}#gcnav a[aria-current]{background:#1f6feb;color:#fff;border-color:#1f6feb}</style></head><body><main><nav id="gcnav" aria-label="Páginas"><a href="index.html">1 Crawler</a><a href="links.html">2 Links</a><a href="procura.html" aria-current="page">3 Procura profunda</a><a href="tempo-real.html">📡 Tempo real</a></nav>
 <h1>🔎 Procura profunda</h1>
-<form id="f" class="row" role="search" action="#"><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Diz ou escreve uma palavra (ex.: porta)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Palavra"><button type="submit" style="flex:0 1 160px">Procurar</button></form>
+<form id="f" class="row" role="search" action="" method="get" onsubmit="return false"><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Diz ou escreve uma palavra (ex.: porta)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Palavra"><button type="submit" style="flex:0 1 160px">Procurar</button></form>
 <label class="hint" style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="asgoal" checked style="width:24px;min-height:24px"> Usar como objetivo (o crawler das páginas 1 e 2 passa a procurar isto)</label>
 <p class="hint">No iPad, toca no 🎤 do teclado para ditar. A página junta resultados de várias fontes públicas numa só lista.</p>
 <div class="row" id="hist" aria-label="Últimas procuras"></div>
@@ -41,7 +41,7 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 <p>Abre a mesma procura no Ahmia. Os endereços .onion só abrem num browser com Tor (ex.: Onion Browser no iPad, Tor Browser no computador); no Safari normal não funcionam.</p>
 <div class="row"><a class="btn" id="ahm" target="_blank" rel="noopener noreferrer">Procurar no Ahmia</a><button class="sec" id="ahmo">Copiar endereço .onion do Ahmia</button></div><p class="hint" id="ahmm"></p></div>
 </main>
-<script src="gc-common.js"></script>
+<script src="gc-common.js?v=12"></script>
 <script>
 const $=id=>document.getElementById(id),SK='gc_search_v1',AHMIA_ONION='http://juhanurmihxlp77nkq76byazcldy2hlmovfu2epvl5ankdibsot4csyd.onion/search/?q=';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -79,5 +79,5 @@ document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{st.ord=b.dataset
 $('f').onsubmit=e=>{e.preventDefault();clearTimeout(deb);$('q').blur();search($('q').value)};
 $('q').addEventListener('input',()=>{clearTimeout(deb);const w=$('q').value.trim();if(!w)return;deb=setTimeout(()=>search(w),450)});
 hist();ahm(st.last?st.last.q:'');if(st.last)$('q').value=st.last.q;render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12').catch(()=>{});
 </script></body></html>

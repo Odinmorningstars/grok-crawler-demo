@@ -96,12 +96,16 @@
     padding:0 18px; border-radius:26px; cursor:pointer; letter-spacing:.05em; transition:all .2s; }
   #modes button.on[data-m="busca"] { background:var(--acc); color:var(--badge); }
   #modes button.on[data-m="manual"] { background:var(--man); color:var(--badge); }
-  #goalBox { display:flex; align-items:center; gap:8px; background:var(--ui); border:1px solid var(--line); border-radius:10px; padding:4px 6px 4px 12px; }
-  #goalBox form { display:flex; align-items:center; margin:0; padding:0; flex:1; min-width:0; }
-  #goalBox label { font-size:13px; color:var(--mut); }
+  #goalBox { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; background:var(--ui); border:1px solid var(--line); border-radius:10px; padding:4px 6px 4px 12px; max-width:min(96vw,440px); }
+  #goalBox form { display:flex; align-items:center; gap:6px; margin:0; padding:0; flex:1; min-width:0; }
+  #goalBox label { font-size:13px; color:var(--mut); flex:0 0 auto; }
   #goal { background:transparent; border:none; border-left:1px solid var(--line); color:var(--c-perfeito); font-family:inherit;
-    font-size:16px; /* >=16px evita o zoom automático do iOS */ padding:10px; width:170px; min-height:44px; outline:none;
+    font-size:16px; /* >=16px evita o zoom automático do iOS */ padding:10px; width:140px; flex:1; min-width:72px; min-height:48px; outline:none;
     -webkit-user-select:text; user-select:text; touch-action:manipulation; }
+  #goalGo { min-width:48px; min-height:48px; padding:0 14px; border:none; border-radius:10px; background:var(--acc); color:var(--badge);
+    font:600 15px inherit; touch-action:manipulation; cursor:pointer; flex:0 0 auto; }
+  #goalGo:active { transform:scale(.97); }
+  #goalLive { flex:1 1 100%; font-size:12px; line-height:1.35; color:var(--c-perfeito); padding:0 4px 4px; min-height:1.2em; }
   #tools { display:flex; gap:6px; background:var(--ui); border:1px solid var(--line); border-radius:12px; padding:4px; }
   #tools .tb { min-height:46px; min-width:46px; font-size:14px; }
   #tools .tb.on { border-color:var(--acc); color:var(--acc); }
@@ -231,7 +235,7 @@
     <button type="button" data-m="busca" class="on">⟳ AUTOMÁTICO</button>
     <button type="button" data-m="manual">✍ MANUAL</button>
   </div>
-  <div id="goalBox"><form id="goalForm" action="#" role="search"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="web crawler" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"></form></div>
+  <div id="goalBox"><form id="goalForm" action="" method="get" role="search" onsubmit="return false"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="" placeholder="ex.: porta" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"><button type="submit" id="goalGo">Procurar</button></form><div id="goalLive" aria-live="polite"></div></div>
   <div id="tools">
     <button type="button" class="tb" id="bTema" title="Tema (T)">◐ <span id="temaNome">noite</span></button>
     <button type="button" class="tb" id="bSom" title="Sons" aria-pressed="false">🔇 Sons</button>
@@ -767,7 +771,7 @@
     log('objetivo alterado: reclassificados ' + links.filter(l => l.visited).length + ' links', true);
   }
   $('goal').addEventListener('change', reclassifyAll);
-  $('goal').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
+  $('goal').addEventListener('keydown', e => { e.stopPropagation(); /* Enter é tratado pelo form / bindGoal, para o iPad enviar a procura */ });
 
   // ---------- Top 5 ----------
   function renderTop5(){
@@ -1634,10 +1638,17 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js"></script>
+<script src="gc-common.js?v=12"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
-if(g)GCX.bindGoal(g,{ms:450,onApply:(w,how)=>{if(how==='boot')return;open_(true);try{list.scrollTop=0;list.scrollIntoView({block:'start',inline:'nearest'})}catch(e){}}});
+function paintGoalLive(){const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.getGoal(),S=GCX.getStatus();
+ if(!G){el.textContent='Escreve ou dita um termo e toca em Procurar.';return}
+ if(!S||S.g!==G.g){el.textContent='Objetivo: «'+G.g+'» · à espera';return}
+ const errs=S.src?Object.entries(S.src).filter(([,v])=>v&&v.err).map(([n,v])=>n+': '+v.s):[];
+ if(!S.done){el.textContent='A procurar «'+G.g+'»…'+(S.n?' '+S.n+' já encontrados':'');return}
+ el.textContent=(S.n||0)+' links encontrados para «'+G.g+'»'+(errs.length?' · falhou: '+errs.join('; '):'');}
+if(g)GCX.bindGoal(g,{ms:450,onApply:(w,how)=>{paintGoalLive();if(how==='boot')return;open_(true);try{list.scrollTop=0}catch(e){}}});
+['gc-goal','gc-goal-status','gc-found'].forEach(n=>addEventListener(n,paintGoalLive));paintGoalLive();
 const K={vermelho:'#ff4d4d',azul:'#5ab8ff',verde:'#4be08a',dourado:'#ffd24a'},NM={vermelho:'Vermelho',azul:'Azul',verde:'Verde',dourado:'Dourado'},MAP={mau:'vermelho',medio:'azul',bom:'verde',perfeito:'dourado'};
 const off=new Set(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tab=$('gclTab'),dr=$('gclDr'),bd=$('gclBd'),list=$('gclL');
