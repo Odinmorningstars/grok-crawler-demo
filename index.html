@@ -97,6 +97,7 @@
   #modes button.on[data-m="busca"] { background:var(--acc); color:var(--badge); }
   #modes button.on[data-m="manual"] { background:var(--man); color:var(--badge); }
   #goalBox { display:flex; align-items:center; gap:8px; background:var(--ui); border:1px solid var(--line); border-radius:10px; padding:4px 6px 4px 12px; }
+  #goalBox form { display:flex; align-items:center; margin:0; padding:0; flex:1; min-width:0; }
   #goalBox label { font-size:13px; color:var(--mut); }
   #goal { background:transparent; border:none; border-left:1px solid var(--line); color:var(--c-perfeito); font-family:inherit;
     font-size:16px; /* >=16px evita o zoom automático do iOS */ padding:10px; width:170px; min-height:44px; outline:none;
@@ -230,7 +231,7 @@
     <button type="button" data-m="busca" class="on">⟳ AUTOMÁTICO</button>
     <button type="button" data-m="manual">✍ MANUAL</button>
   </div>
-  <div id="goalBox"><label for="goal">objetivo</label><input id="goal" value="web crawler" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="done"></div>
+  <div id="goalBox"><form id="goalForm" action="#" role="search"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="web crawler" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"></form></div>
   <div id="tools">
     <button type="button" class="tb" id="bTema" title="Tema (T)">◐ <span id="temaNome">noite</span></button>
     <button type="button" class="tb" id="bSom" title="Sons" aria-pressed="false">🔇 Sons</button>
@@ -1628,7 +1629,7 @@
 <script src="gc-common.js"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
-if(g)GCX.bindGoal(g,{ms:450});
+if(g)GCX.bindGoal(g,{ms:450,onApply:(w,how)=>{if(how==='boot')return;open_(true);try{list.scrollTop=0;list.scrollIntoView({block:'start',inline:'nearest'})}catch(e){}}});
 const K={vermelho:'#ff4d4d',azul:'#5ab8ff',verde:'#4be08a',dourado:'#ffd24a'},NM={vermelho:'Vermelho',azul:'Azul',verde:'Verde',dourado:'Dourado'},MAP={mau:'vermelho',medio:'azul',bom:'verde',perfeito:'dourado'};
 const off=new Set(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tab=$('gclTab'),dr=$('gclDr'),bd=$('gclBd'),list=$('gclL');
@@ -1676,7 +1677,7 @@ dr.addEventListener('touchmove',e=>{
 },{passive:false});
 dr.addEventListener('touchstart',e=>{const t=e.touches[0];dr._tx=t.clientX;dr._ty=t.clientY},{passive:true});
 dr.addEventListener('touchend',()=>{dr._tx=dr._ty=0},{passive:true});
-['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>paint()));
+['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>{if(!dr.hidden){paint(1);try{if(n==='gc-goal')list.scrollTop=0}catch(e){}}else paint()}));
 setInterval(()=>{if(!document.hidden)paint()},1500);paint();})();
 </script>
 </body>

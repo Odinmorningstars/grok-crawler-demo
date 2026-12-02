@@ -23,10 +23,16 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 #hist button{flex:0 1 auto;min-height:40px}
 </style><style id="gcnavcss">#gcnav{position:sticky;top:0;z-index:9;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;margin:-8px 0 8px;background:var(--bg,#0d1117)}#gcnav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;font:600 15px -apple-system,system-ui,sans-serif;border:1px solid var(--bd,#30363d);color:var(--tx,#e6edf3);background:var(--card,#161b22)}#gcnav a[aria-current]{background:#1f6feb;color:#fff;border-color:#1f6feb}</style></head><body><main><nav id="gcnav" aria-label="Páginas"><a href="index.html">1 Crawler</a><a href="links.html">2 Links</a><a href="procura.html" aria-current="page">3 Procura profunda</a><a href="tempo-real.html">📡 Tempo real</a></nav>
 <h1>🔎 Procura profunda</h1>
-<form id="f" class="row"><input id="q" type="search" placeholder="Diz ou escreve uma palavra (ex.: amor)" enterkeyhint="search" autocomplete="off" aria-label="Palavra"><button type="submit" style="flex:0 1 160px">Procurar</button></form>
+<form id="f" class="row" role="search" action="#"><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Diz ou escreve uma palavra (ex.: porta)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Palavra"><button type="submit" style="flex:0 1 160px">Procurar</button></form>
 <label class="hint" style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="asgoal" checked style="width:24px;min-height:24px"> Usar como objetivo (o crawler das páginas 1 e 2 passa a procurar isto)</label>
 <p class="hint">No iPad, toca no 🎤 do teclado para ditar. A página junta resultados de várias fontes públicas numa só lista.</p>
 <div class="row" id="hist" aria-label="Últimas procuras"></div>
+<p class="hint" id="live" aria-live="polite"></p>
+
+<h2 id="resH">Resultados <span class="hint" id="cnt"></span></h2>
+<div class="card"><div class="row" role="group" aria-label="Ordenar"><button class="sec" data-o="seg">Por segurança</button><button class="sec" data-o="rel">Por relevância</button><button class="sec" data-o="alf">Alfabética</button></div>
+<p class="hint" style="margin-bottom:0">A pontuação é uma <b>heurística</b> (HTTPS, domínio conhecido, sem IP, palavra no título, autoridade da fonte, texto presente). Não é uma análise de segurança nem prova que o link está acessível. Para verificar, usa o botão VirusTotal (a análise é feita lá).</p></div>
+<div id="res"></div>
 
 <h2>Fontes</h2><div class="card"><div class="src" id="st"><span class="hint">Ainda sem procura.</span></div></div>
 
@@ -34,11 +40,6 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 <div class="card warn"><p style="margin-top:0">O browser não consegue ler resultados .onion diretamente: o Ahmia (motor que filtra conteúdo abusivo) não permite leitura por outras páginas, e não uso proxies de terceiros para proteger a tua privacidade.</p>
 <p>Abre a mesma procura no Ahmia. Os endereços .onion só abrem num browser com Tor (ex.: Onion Browser no iPad, Tor Browser no computador); no Safari normal não funcionam.</p>
 <div class="row"><a class="btn" id="ahm" target="_blank" rel="noopener noreferrer">Procurar no Ahmia</a><button class="sec" id="ahmo">Copiar endereço .onion do Ahmia</button></div><p class="hint" id="ahmm"></p></div>
-
-<h2>Resultados <span class="hint" id="cnt"></span></h2>
-<div class="card"><div class="row" role="group" aria-label="Ordenar"><button class="sec" data-o="seg">Por segurança</button><button class="sec" data-o="rel">Por relevância</button><button class="sec" data-o="alf">Alfabética</button></div>
-<p class="hint" style="margin-bottom:0">A pontuação é uma <b>heurística</b> (HTTPS, domínio conhecido, sem IP, palavra no título, autoridade da fonte, texto presente). Não é uma análise de segurança nem prova que o link está acessível. Para verificar, usa o botão VirusTotal (a análise é feita lá).</p></div>
-<div id="res"></div>
 </main>
 <script src="gc-common.js"></script>
 <script>
@@ -51,7 +52,7 @@ const SRC=GCX.SRC,E=encodeURIComponent;
 function score(x,q){const S=GCX.safety(x.u,{}),w=q.toLowerCase(),why=S.why.slice();let rel=x.auth;why.push('+'+x.auth+' fonte '+x.src);
  if(x.t.toLowerCase().includes(w)){rel+=30;why.push('+30 palavra no título')}if(x.s&&x.s.toLowerCase().includes(w)){rel+=15;why.push('+15 palavra no resumo')}if(x.s&&x.s.length>40){rel+=10;why.push('+10 tem descrição')}
  if(x.n>1){rel+=10*(x.n-1);why.push('+'+10*(x.n-1)+' encontrado em '+x.n+' fontes')}rel=Math.min(100,rel+10);return{seg:S.s,rel,tot:Math.round(S.s*.5+rel*.5),why}}
-let ac;async function search(q){q=q.trim();if(!q)return;st.hist=[q,...st.hist.filter(h=>h.toLowerCase()!==q.toLowerCase())].slice(0,10);save();hist();ahm(q);
+let ac,deb;async function search(q){q=q.trim();if(!q)return;st.hist=[q,...st.hist.filter(h=>h.toLowerCase()!==q.toLowerCase())].slice(0,10);save();hist();ahm(q);if($('live'))$('live').textContent='A procurar «'+q+'»…';try{$('resH').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}
  if($('asgoal').checked){GCX.setGoal(q,{noRun:true})}
  if(ac)ac.abort();ac=new AbortController();const sig=ac.signal;
  const status={};SRC.forEach(([n])=>status[n]={s:'a procurar…'});const paint=()=>$('st').innerHTML=Object.entries(status).map(([n,v])=>`<span>${esc(n)}: <b class="${v.ok?'ok':v.err?'er':''}">${esc(v.s)}</b></span>`).join('');paint();
@@ -69,12 +70,14 @@ function render(){document.querySelectorAll('[data-o]').forEach(b=>b.setAttribut
  d.innerHTML=`<div class="r"><div class="sc" style="background:${col(v)}" title="segurança ${x.seg} · relevância ${x.rel}">${v}</div><div class="b"><div class="t">${esc(x.t)}<span class="tag">${esc(x.srcs.join(' + '))}</span></div><div class="u">${esc(x.u)}</div>${x.s?`<div class="s">${esc(x.s.slice(0,220))}</div>`:''}<div class="why">Segurança ${x.seg}/100 · relevância ${x.rel}/100. Porquê: ${esc(x.why.join(' · '))}</div>
  <div class="row" style="margin-top:8px">${on?'<span class="tag">⚠ .onion — só no Tor</span>':`<a class="btn" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Abrir</a>`}<a class="btn sec" href="${esc(GCX.vt(x.u))}" target="_blank" rel="noopener">VirusTotal</a><button class="sec cp">Copiar</button></div></div></div>`;
  d.querySelector('.cp').onclick=async e=>{await GCX.copy(x.u);e.target.textContent='Copiado ✓';setTimeout(()=>e.target.textContent='Copiar',1500)};$('res').appendChild(d)});
- if(L.status&&!$('st').querySelector('b'))$('st').innerHTML=Object.entries(L.status).map(([n,v])=>`<span>${esc(n)}: <b class="${v.ok?'ok':v.err?'er':''}">${esc(v.s)}</b></span>`).join('')}
+ if(L.status&&!$('st').querySelector('b'))$('st').innerHTML=Object.entries(L.status).map(([n,v])=>`<span>${esc(n)}: <b class="${v.ok?'ok':v.err?'er':''}">${esc(v.s)}</b></span>`).join('');
+ if($('live')&&L)$('live').textContent=R.length?R.length+' resultados para «'+L.q+'»':'Nenhum resultado ainda para «'+L.q+'»';}
 function hist(){$('hist').innerHTML='';st.hist.forEach(h=>{const b=document.createElement('button');b.className='sec';b.textContent=h;b.onclick=()=>{$('q').value=h;search(h)};$('hist').appendChild(b)})}
 function ahm(q){$('ahm').href='https://ahmia.fi/search/?q='+E(q);$('ahm').dataset.q=q}
 $('ahmo').onclick=async()=>{const q=$('ahm').dataset.q||$('q').value;await GCX.copy(AHMIA_ONION+E(q));$('ahmm').textContent='Copiado. Cola no Onion Browser / Tor Browser.'};
 document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{st.ord=b.dataset.o;save();render()});
-$('f').onsubmit=e=>{e.preventDefault();$('q').blur();search($('q').value)};
+$('f').onsubmit=e=>{e.preventDefault();clearTimeout(deb);$('q').blur();search($('q').value)};
+$('q').addEventListener('input',()=>{clearTimeout(deb);const w=$('q').value.trim();if(!w)return;deb=setTimeout(()=>search(w),450)});
 hist();ahm(st.last?st.last.q:'');if(st.last)$('q').value=st.last.q;render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

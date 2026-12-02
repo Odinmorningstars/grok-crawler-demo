@@ -35,10 +35,10 @@ details.as .m{display:flex;flex-direction:column;gap:6px;margin-top:6px}.tag{fon
 <p class="hint">No iPad: mantém o dedo em <a href="tempo-real.html" target="_blank" rel="noopener">tempo-real.html</a> e escolhe "Abrir em Split View" para veres as duas páginas lado a lado. Para teres como app: Partilhar → "Adicionar ao ecrã principal".</p>
 
 <h2>Objetivo do crawler</h2>
-<div class="card"><form id="gf" class="row"><input id="goalIn" type="search" placeholder="Sobre o que queres links? (ex.: amor)" enterkeyhint="search" autocomplete="off" aria-label="Objetivo"><button type="submit" style="flex:0 1 160px">Procurar links</button><button type="button" class="sec" id="goalClr" style="flex:0 1 140px">Limpar objetivo</button></form>
+<div class="card"><form id="gf" class="row"><input id="goalIn" type="search" inputmode="search" enterkeyhint="search" placeholder="Sobre o que queres links? (ex.: porta)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Objetivo"><button type="submit" style="flex:0 1 160px">Procurar links</button><button type="button" class="sec" id="goalClr" style="flex:0 1 140px">Limpar objetivo</button></form>
 <p class="hint" id="goalSt" aria-live="polite">Sem objetivo. Escreve ou dita uma palavra: o crawler vai buscar links sobre ela em fontes públicas (Wikipédia, Arquivo, Open Library…).</p></div>
 <h2>Pesquisar na internet</h2>
-<div class="card"><form id="sf" class="row"><input id="q" type="search" placeholder="O que queres procurar?" enterkeyhint="search" autocomplete="off" aria-label="Pesquisa">
+<div class="card"><form id="sf" class="row"><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="O que queres procurar?" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Pesquisa">
 <select id="eng" aria-label="Motor"><option value="ddg">DuckDuckGo</option><option value="g">Google</option><option value="n">Notícias</option><option value="i">Imagens</option><option value="yt">YouTube</option><option value="gh">GitHub</option><option value="vt">VirusTotal</option></select>
 <button type="submit">Pesquisar</button><button type="button" class="sec" id="saveQ">Guardar como link</button></form><p class="hint" id="sMsg" aria-live="polite"></p></div>
 
@@ -94,7 +94,7 @@ render();
 $('at').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('au').focus()}});
 $('af').onsubmit=e=>{e.preventDefault();const u=norm($('au').value);if(!u||!isUrl($('au').value)){toast('Endereço inválido (ex.: exemplo.pt)');return}if(links.some(x=>x.u===u)){toast('Esse link já está guardado');return}links.push({t:$('at').value.trim()||new URL(u).hostname,u,f:false});save();render();$('at').value=$('au').value='';toast('Link adicionado')};
 const E={ddg:'https://duckduckgo.com/?q=',g:'https://www.google.com/search?q=',n:'https://news.google.com/search?hl=pt-PT&q=',i:'https://duckduckgo.com/?iax=images&ia=images&q=',yt:'https://www.youtube.com/results?search_query=',gh:'https://github.com/search?q=',vt:'https://www.virustotal.com/gui/search/'};
-$('sf').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;window.open(E[$('eng').value]+encodeURIComponent(q),'_blank','noopener')};
+$('sf').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();const u=E[$('eng').value]+encodeURIComponent(q);if($('sf')._open===u)return;$('sf')._open=u;setTimeout(()=>{$('sf')._open=''},800);window.open(u,'_blank','noopener,noreferrer')};
 $('saveQ').onclick=()=>{const q=$('q').value;if(!isUrl(q)){$('sMsg').textContent='Isto não parece um endereço (ex.: exemplo.pt).';return}const u=norm(q);if(links.some(x=>x.u===u)){$('sMsg').textContent='Já estava guardado.';return}links.push({t:new URL(u).hostname,u,f:false});save();render();$('sMsg').textContent='Guardado: '+u};
 $('both').onclick=()=>{const w=window.open('tempo-real.html','tempo_real');if(!w){location.href='tempo-real.html';return}toast('Tempo real aberto noutro separador. Para lado a lado, usa o Split View.')};
 $('exp').onclick=()=>dl(new Blob([JSON.stringify(links,null,2)],{type:'application/json'}),'os-meus-links.json');
@@ -142,7 +142,7 @@ let last='';function render(){const D=data(),k=D.map(x=>x.u+x.s).join('|');if(k=
  const G=GCX.getGoal();$('bcnt').textContent=D.length+' links'+(G?' · '+D.filter(x=>x.hit).length+' sobre «'+G.g+'»':'')}
 function gst(){const G=GCX.getGoal(),S=GCX.getStatus();if(!G){$('goalSt').textContent='Sem objetivo. Escreve ou dita uma palavra: o crawler vai buscar links sobre ela em fontes públicas (Wikipédia, Arquivo, Open Library…).';return}
  if(document.activeElement!==$('goalIn'))$('goalIn').value=G.g;const src=S&&S.g===G.g&&S.src?Object.entries(S.src).map(([n,v])=>n+': '+v.s).join(' · '):'';$('goalSt').textContent='Objetivo: «'+G.g+'» — '+(S&&S.g===G.g?S.state:'à espera')+(src?' · '+src:'')}
-GCX.bindGoal($('goalIn'),{ms:450});
+GCX.bindGoal($('goalIn'),{ms:450,onApply:(w,how)=>{if(how==='boot')return;last='';render();gst();const el=$('best');if(el)try{el.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}});
 $('gf').onsubmit=e=>{e.preventDefault();const w=$('goalIn').value.trim();if(!w)return;const G=GCX.getGoal();if(G&&G.g===w){GCX.runGoal(w)}else GCX.setGoal(w);$('goalIn').blur()};
 $('goalClr').onclick=()=>{$('goalIn').value='';GCX.setGoal('');last='';render()};
 addEventListener('gc-goal',()=>{last='';render();gst()});addEventListener('gc-goal-status',gst);gst();
