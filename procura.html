@@ -41,7 +41,7 @@ input{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-width:0
 <p>Abre a mesma procura no Ahmia. Os endereços .onion só abrem num browser com Tor (ex.: Onion Browser no iPad, Tor Browser no computador); no Safari normal não funcionam.</p>
 <div class="row"><a class="btn" id="ahm" target="_blank" rel="noopener noreferrer">Procurar no Ahmia</a><button class="sec" id="ahmo">Copiar endereço .onion do Ahmia</button></div><p class="hint" id="ahmm"></p></div>
 </main>
-<script src="gc-common.js?v=14"></script>
+<script src="gc-common.js?v=15"></script>
 <script>
 const $=id=>document.getElementById(id),SK='gc_search_v1',AHMIA_ONION='http://juhanurmihxlp77nkq76byazcldy2hlmovfu2epvl5ankdibsot4csyd.onion/search/?q=';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -88,5 +88,5 @@ hist();ahm('');
 const last=st.last&&st.last.q,user=window.GCX&&GCX.hasUserGoal&&GCX.hasUserGoal(),cur=user&&GCX.getGoal();
 if(cur)$('q').value=cur.g;else if(last&&!(GCX.isDefaultGoal&&GCX.isDefaultGoal(last)))$('q').value=last;
 render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=14').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=15').catch(()=>{});
 </script></body></html>
