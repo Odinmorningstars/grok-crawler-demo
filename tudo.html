@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-PT"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#0b1020">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Todas as páginas</title>
@@ -18,11 +19,11 @@ h1{font-size:26px;margin:0 0 6px}p{margin:6px 0 16px;opacity:.8}
 </style></head><body><main>
 <h1>Todas as páginas</h1>
 <p>Toca na página que queres abrir. Abre uma de cada vez.</p>
-<a class="card" href="index.html" target="_blank" rel="noopener"><span>1</span><span><b>Crawler original</b><small>aranha, modos e aceleração</small></span></a>
-<a class="card" href="links.html" target="_blank" rel="noopener"><span>2</span><span><b>Os meus links</b><small>links guardados e melhores encontrados</small></span></a>
-<a class="card" href="procura.html" target="_blank" rel="noopener"><span>3</span><span><b>Procura profunda</b><small>uma palavra, vários sítios</small></span></a>
-<a class="card" href="tempo-real.html" target="_blank" rel="noopener"><span>4</span><span><b>Tempo real</b><small>hora, tempo, mar e sismos</small></span></a>
-<a class="card" href="https://www.osirisai.live/?layers=maritime" target="_blank" rel="noopener"><span>5</span><span><b>Osiris (outro site)</b><small>camada marítima</small></span></a>
+<a class="card" href="index.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span>1</span><span><b>Crawler original</b><small>aranha, modos e aceleração</small></span></a>
+<a class="card" href="links.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span>2</span><span><b>Os meus links</b><small>links guardados e melhores encontrados</small></span></a>
+<a class="card" href="procura.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span>3</span><span><b>Procura profunda</b><small>uma palavra, vários sítios</small></span></a>
+<a class="card" href="tempo-real.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span>4</span><span><b>Tempo real</b><small>hora, tempo, mar e sismos</small></span></a>
+<a class="card" href="https://www.osirisai.live/?layers=maritime" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span>5</span><span><b>Osiris (outro site)</b><small>camada marítima</small></span></a>
 <script>
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=15').catch(function(){});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=16').catch(function(){});
 </script></main></body></html>

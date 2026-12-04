@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Grok Crawler">
 <meta name="format-detection" content="telephone=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://icons.duckduckgo.com; font-src 'self'; connect-src 'self' https://pt.wikipedia.org https://en.wikipedia.org https://es.wikipedia.org https://www.wikidata.org https://commons.wikimedia.org https://pt.wiktionary.org https://api.duckduckgo.com https://archive.org https://openlibrary.org https://api.crossref.org https://api.openalex.org https://api.github.com https://hn.algolia.com https://doaj.org https://api.stackexchange.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#07090d">
 <title>Grok Crawler v2 · aranha digital</title>
 <style>
@@ -15,13 +16,13 @@
     --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px); }
   body, body.th-noite { --bg:#05070b; --fg:#e8f1ff; --mut:#c2d0e4; --lnk:#d0dbea; --ui:rgba(5,7,11,.92); --ui2:#0c121c; --uiA:#1c2636;
     --line:#3a465c; --line2:#151b26; --acc:#5cf2c4; --man:#ffc85a; --hot:#ff4f8b; --txt2:#f4f8ff; --badge:#05070a; --gridop:.12;
-    --c-mau:#ff4d4d; --c-medio:#5ab8ff; --c-bom:#4be08a; --c-perfeito:#ffd24a; }
+    --c-mau:#ff2d2d; --c-medio:#1a8cff; --c-bom:#19d36a; --c-perfeito:#ffcc22; }
   body.th-neon { --bg:#07001a; --fg:#f2e9ff; --mut:#a99cc8; --lnk:#a395cc; --ui:rgba(14,4,34,.88); --ui2:#160a33; --uiA:#2a1457;
     --line:#3d2470; --line2:#23124a; --acc:#00fff0; --man:#ff3df2; --hot:#ff2e88; --txt2:#ffffff; --badge:#07001a; --gridop:.10;
-    --c-mau:#ff3860; --c-medio:#38b6ff; --c-bom:#3dff8c; --c-perfeito:#ffe14d; }
+    --c-mau:#ff2d4a; --c-medio:#1aa6ff; --c-bom:#22e87a; --c-perfeito:#ffd000; }
   body.th-papel { --bg:#f1e9d8; --fg:#2c2a25; --mut:#6f6656; --lnk:#5f5749; --ui:rgba(250,246,236,.95); --ui2:#fffaf0; --uiA:#e8dcc2;
     --line:#cdbf9f; --line2:#e3d7bd; --acc:#0e8f6e; --man:#c7741a; --hot:#d6336c; --txt2:#2c2a25; --badge:#fffaf0; --gridop:.45;
-    --c-mau:#cc2b2b; --c-medio:#1f6fbf; --c-bom:#1c8c4c; --c-perfeito:#b88400; }
+    --c-mau:#c41616; --c-medio:#0b5cad; --c-bom:#0e7a3a; --c-perfeito:#a67500; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden; overscroll-behavior:none;
     font-family:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -43,12 +44,13 @@
   @keyframes lnkIn { from { opacity:0; } to { opacity:1; } }
   .lnk .tx { display:block; vertical-align:bottom; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lnk .host { display:block; font-size:11px; line-height:1.2; color:var(--mut); font-weight:400; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px; }
+  .lnk .why { display:block; font-size:10px; line-height:1.2; color:var(--c, var(--mut)); font-weight:400; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:1px; }
   body.dense .lnk { font-size:12.5px; padding:5px 8px; border-radius:6px; }
   body.dense .lnk .tx { max-width:230px; }
-  body.dense .lnk .host { max-width:230px; font-size:10px; }
+  body.dense .lnk .host, body.dense .lnk .why { max-width:230px; font-size:10px; }
   body.xdense .lnk { font-size:11px; padding:3px 6px; border-radius:5px; }
   body.xdense .lnk .tx { max-width:165px; }
-  body.xdense .lnk .host { max-width:165px; font-size:9px; }
+  body.xdense .lnk .host, body.xdense .lnk .why { max-width:165px; font-size:9px; }
   body.xdense .lnk[data-sc]::after { font-size:9px; height:15px; line-height:15px; min-width:20px; top:-10px; right:-8px; }
   .lnk.seen { color:var(--fg); border-color:color-mix(in srgb, var(--fg) 55%, transparent); border-style:dotted; }
   .lnk.visited { --c:var(--acc); color:var(--c); border-color:color-mix(in srgb, var(--c) 50%, transparent);
@@ -111,6 +113,10 @@
   #goalStop { background:transparent; border:1px solid var(--hot); color:var(--hot); }
   #goalGo:active, #goalStop:active { transform:scale(.97); }
   #goalStop[hidden] { display:none !important; }
+  #goalDDG { min-height:48px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--uiA); color:var(--txt2);
+    font:600 14px inherit; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; touch-action:manipulation; }
+  #goalDDG[hidden] { display:none !important; }
+  #goalDDG:active { transform:scale(.97); }
   #goalLive { flex:1 1 100%; font-size:13px; line-height:1.4; color:var(--c-perfeito); padding:0 4px 4px; min-height:1.2em; }
   #goalHist { flex:1 1 100%; display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:0 0 4px; touch-action:pan-x; }
   #goalHist[hidden] { display:none !important; }
@@ -246,7 +252,7 @@
     <button type="button" data-m="busca" class="on">⟳ AUTOMÁTICO</button>
     <button type="button" data-m="manual">✍ MANUAL</button>
   </div>
-  <div id="goalBox"><form id="goalForm" action="" method="get" role="search" onsubmit="return false"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="" placeholder="ex.: porta" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"><button type="submit" id="goalGo">Procurar</button><button type="button" id="goalStop" hidden>Parar</button></form><div id="goalLive" aria-live="polite"></div><div id="goalHist" hidden role="list" aria-label="Objetivos recentes"></div></div>
+  <div id="goalBox"><form id="goalForm" action="" method="get" role="search" onsubmit="return false"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="" placeholder="ex.: porta" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"><button type="submit" id="goalGo">Procurar</button><button type="button" id="goalStop" hidden>Parar</button><a id="goalDDG" hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no DuckDuckGo</a></form><div id="goalLive" aria-live="polite"></div><div id="goalHist" hidden role="list" aria-label="Objetivos recentes"></div></div>
   <div id="tools">
     <button type="button" class="tb" id="bTema" title="Tema (T)">◐ <span id="temaNome">noite</span></button>
     <button type="button" class="tb" id="bSom" title="Sons" aria-pressed="false">🔇 Sons</button>
@@ -266,7 +272,7 @@
   </div>
   <div id="ctl">
     <div class="ctl"><label for="spd">velocidade</label><input type="range" id="spd" min="0.5" max="3" step="0.25" value="1"><b id="spdV">1×</b></div>
-    <div class="seg" id="nLinks"><span>links</span><button type="button" data-n="20">20</button><button type="button" data-n="40" class="on">40</button><button type="button" data-n="80">80</button></div>
+    <div class="seg" id="nLinks"><span>links</span><button type="button" data-n="20">20</button><button type="button" data-n="40">40</button><button type="button" data-n="80" class="on">80</button></div>
   </div>
   <div id="hud">
     <span>modo: <b id="hMode">automático</b></span><span>entrada: <b id="hIn">—</b></span>
@@ -358,7 +364,7 @@
 
   // ---------- Estado ----------
   const S = { x:80, y:300, vx:0, vy:0, ang:0, angT:0, t:0, R:160, Rbase:160, target:null, mode:'busca', pause:0, grokCount:0, sweepAng:0,
-    speed:1, paused:false, waiting:true, nLinks:40, siteNo:0, ordem:0, visCount:0, sonar:0, trail:[], anchor:null, rebuilding:false };
+    speed:1, paused:false, waiting:true, nLinks:80, siteNo:0, ordem:0, visCount:0, sonar:0, trail:[], anchor:null, rebuilding:false };
   const nStored = +store.get('gc2.links'); if ([20,40,80].includes(nStored)) S.nLinks = nStored;
   let links = [], edges = [];
   const particles = [], pulses = [], ripples = [];
@@ -574,10 +580,11 @@
       if (seen.has(cu)) return; seen.add(cu);
       const fav = GCX.isFav && GCX.isFav(u);
       const R = GCX.rank ? GCX.rank(q, u, {t:x.titulo, s:x.resumo, fav}) : {sc:50, c:'verde', why:[]};
-      out.push({ t:x.titulo||host, ti:x.titulo||host, u, cu, host, d:x.resumo||'', fonte:x.fonte||'', sc:R.sc, c:R.c, type:TYPE_FROM_C[R.c]||'medio', why:R.why, real:true });
+      out.push({ t:x.titulo||host, ti:x.titulo||host, u, cu, host, d:x.resumo||'', fonte:x.fonte||'', sc:R.sc, c:R.c, type:TYPE_FROM_C[R.c]||'medio', why:R.why, line:R.line, danger:!!R.danger, real:true });
     });
-    out.sort((a,b) => b.sc - a.sc || a.t.localeCompare(b.t,'pt'));
-    return out.slice(0, S.nLinks || 40);
+    out.sort((a,b) => (isDdg(b)-isDdg(a)) || b.sc - a.sc || a.t.localeCompare(b.t,'pt'));
+    function isDdg(x){return /duckduckgo/i.test(x.fonte||'')}const arranged=(window.GCX&&GCX.diversify)?GCX.diversify(out,3):out;
+    return arranged.slice(0, S.nLinks || 80);
   }
   function onCardClick(e){
     const a = e.currentTarget;
@@ -585,6 +592,14 @@
     const blocked = !href || href === '#' || a.getAttribute('aria-disabled') === 'true' || (window.GCX && GCX.isOnion && GCX.isOnion(href));
     if (blocked) { e.preventDefault(); return; }
     if (P.dragged && Math.hypot((P.x||0)-(P.downX||0), (P.y||0)-(P.downY||0)) > 20) { e.preventDefault(); return; }
+    if (window.GCX && GCX.isDanger && GCX.isDanger(href)) {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastCardOpen < 400) return;
+      lastCardOpen = now;
+      try { GCX.warnOpen(href); } catch (err) {}
+      return;
+    }
     const now = performance.now();
     if (now - lastCardOpen < 400) { e.preventDefault(); return; } /* já aberto no pointerup, ou toque duplo */
     lastCardOpen = now;
@@ -601,7 +616,10 @@
     if (l.type) { l.el.classList.add('t-' + l.type); l.el.dataset.sc = l.score; }
     const onion = window.GCX && GCX.isOnion && GCX.isOnion(p.u);
     if (onion || !p.real) { l.el.href = '#'; l.el.removeAttribute('target'); l.el.setAttribute('aria-disabled','true'); }
-    else { l.el.href = p.u; l.el.target = '_blank'; l.el.rel = 'noopener noreferrer'; l.el.removeAttribute('aria-disabled'); }
+    else { l.el.href = p.u; l.el.target = '_blank'; l.el.rel = 'noopener noreferrer'; l.el.setAttribute('referrerpolicy','no-referrer'); l.el.removeAttribute('aria-disabled'); }
+    let yw = l.el.querySelector('.why');
+    if (p.line) { if (!yw) { yw = document.createElement('span'); yw.className = 'why'; l.el.appendChild(yw); } yw.textContent = p.line; }
+    l.el.classList.toggle('danger', !!p.danger);
   }
   function makeCardEl(p){
     const a = document.createElement('a'); a.className = 'lnk'; a.draggable = false;
@@ -612,7 +630,9 @@
     if (p.type) { a.classList.add('t-' + p.type); a.dataset.sc = p.sc; }
     const onion = window.GCX && GCX.isOnion && GCX.isOnion(p.u);
     if (onion || !p.real) { a.href = '#'; a.setAttribute('aria-disabled','true'); }
-    else { a.href = p.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    else { a.href = p.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('referrerpolicy','no-referrer'); }
+    if (p.line) { const yw = document.createElement('span'); yw.className = 'why'; yw.textContent = p.line; a.appendChild(yw); }
+    if (p.danger) a.classList.add('danger');
     a.addEventListener('click', onCardClick);
     return a;
   }
@@ -1110,6 +1130,7 @@
     if (window.GCX && GCX.isOnion && GCX.isOnion(p.u)) return false;
     const now = performance.now();
     if (now - lastCardOpen < 400) return false;
+    if (window.GCX && GCX.isDanger && GCX.isDanger(p.u)) { lastCardOpen = now; try { GCX.warnOpen(p.u); } catch (err) {} return false; }
     lastCardOpen = now;
     try { if (window.GCX && GCX.markOpened) GCX.markOpened(p.u); } catch (err) {}
     let w = null;
@@ -1778,6 +1799,7 @@
 <div id="gclF" role="group" aria-label="Filtrar por cor"></div>
 <p class="gclHint">Ordem: melhor → pior (heurística de segurança + pontuação do crawler; não é uma análise). Toca num link para o abrir num separador novo — um de cada vez. Os links do site simulado não existem na internet.</p>
 <div id="gclS"></div>
+<p class="gclHint" id="gclSafe">A cor (vermelho a dourado) é uma heurística com base no endereço (HTTPS, domínio, etc.), não é uma análise de segurança nem do VirusTotal.</p>
 <canvas id="gclG" width="360" height="168" aria-label="Grafo dos domínios dos links reais"></canvas>
 <p class="gclHint" id="gclGH">Grafo por domínio · toca num nó para ir a esses links (não os abre todos).</p>
 <ol id="gclL"></ol>
@@ -1872,6 +1894,8 @@
 #gclL .o b{display:inline;font-size:16px;line-height:1.35}
 #gclL .o .dom{display:block;color:var(--mut);font-size:13px;margin-top:4px;word-break:break-all;opacity:1}
 #gclL .o .res{display:block;color:var(--fg);font-size:13px;margin-top:4px;line-height:1.4;opacity:1}
+#gclL .o .whyLine{display:block;color:var(--k,#ffd24a);font-size:12px;margin-top:4px;line-height:1.35;opacity:1}
+#gclL li.perigo{box-shadow:inset 0 0 0 1px #ff2d2d}
 #gclL .o .mark{display:inline;color:var(--mut);font-weight:400;font-size:12px}
 #gclL details{margin-top:6px}
 #gclL details summary{
@@ -1891,7 +1915,7 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js?v=15"></script>
+<script src="gc-common.js?v=16"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
 function paintStop(){const b=$('goalStop');if(!b)return;const searching=GCX.isSearching&&GCX.isSearching();
@@ -1899,7 +1923,9 @@ function paintStop(){const b=$('goalStop');if(!b)return;const searching=GCX.isSe
 function paintHist(){const el=$('goalHist');if(!el||!GCX.getHist)return;const H=GCX.getHist();
  if(!H.length){el.hidden=true;el.innerHTML='';return}el.hidden=false;
  el.innerHTML=H.map(w=>'<button type="button" class="gChip" role="listitem" data-g="'+encodeURIComponent(w)+'">'+String(w).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</button>').join('')}
-function paintGoalLive(){const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.hasUserGoal()?GCX.getGoal():null,S=GCX.getStatus();
+function paintDDG(){const a=$('goalDDG');if(!a||!window.GCX||!GCX.ddgSearchUrl)return;const w=((g&&g.value)||'').trim()||((GCX.hasUserGoal()&&GCX.getGoal()&&GCX.getGoal().g)||'');
+ if(!w){a.hidden=true;a.removeAttribute('href');return}a.hidden=false;a.href=GCX.ddgSearchUrl(w);a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('referrerpolicy','no-referrer')}
+function paintGoalLive(){paintDDG();const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.hasUserGoal()?GCX.getGoal():null,S=GCX.getStatus();
  paintStop();
  if(!G){el.textContent='À espera do objetivo. Escreve um termo e toca em Procurar.';return}
  if(!S||S.g!==G.g){el.textContent='Objetivo: «'+G.g+'» · à espera';return}
@@ -1907,7 +1933,7 @@ function paintGoalLive(){const el=$('goalLive');if(!el||!window.GCX)return;const
  const errs=S.src?Object.entries(S.src).filter(([,v])=>v&&v.err).map(([n,v])=>n+': '+v.s):[];
  if(!S.done){el.textContent='A procurar «'+G.g+'»…'+(S.n?' '+S.n+' já encontrados':'');return}
  el.textContent=(S.n||0)+' links encontrados para «'+G.g+'»'+(errs.length?' · falhou: '+errs.join('; '):'');}
-if(g)GCX.bindGoal(g,{onApply:(w,how)=>{paintGoalLive();if(how==='enter'||how==='compose'){try{if(window.__grokCrawler&&__grokCrawler.beginFromGoal)__grokCrawler.beginFromGoal()}catch(e){}open_(true);try{list.scrollTop=0}catch(e){}}}});
+if(g){g.addEventListener('input',paintDDG);g.addEventListener('change',paintDDG)}if(g)GCX.bindGoal(g,{onApply:(w,how)=>{paintGoalLive();if(how==='enter'||how==='compose'){try{if(window.__grokCrawler&&__grokCrawler.beginFromGoal)__grokCrawler.beginFromGoal()}catch(e){}open_(true);try{list.scrollTop=0}catch(e){}}}});
 ['gc-goal','gc-goal-status','gc-found'].forEach(n=>addEventListener(n,paintGoalLive));paintGoalLive();
 addEventListener('gc-hist',()=>paintHist());addEventListener('gc-fav',()=>{last='';paint()});addEventListener('gc-opened',()=>{last='';paint()});
 const startGoal=w=>{w=String(w||'').trim();if(!w)return;if(g)g.value=w;GCX.setGoal(w);try{if(window.__grokCrawler&&__grokCrawler.beginFromGoal)__grokCrawler.beginFromGoal()}catch(e){}open_(true);try{list.scrollTop=0}catch(e){};paintGoalLive();paintHist()};
@@ -1916,25 +1942,27 @@ function doStop(e){if(e)e.preventDefault();if(GCX.stopGoal)GCX.stopGoal();try{co
 const stopB=$('goalStop');if(stopB){stopB.addEventListener('click',doStop);stopB.addEventListener('pointerup',e=>{if(e.button)return;doStop(e)})}
 const box=$('goalBox');if(box)box.addEventListener('click',e=>{if(e.target.closest('#goalStop'))doStop(e)});
 paintHist();
-const K={vermelho:'#ff4d4d',azul:'#5ab8ff',verde:'#4be08a',dourado:'#ffd24a'},NM={vermelho:'Vermelho',azul:'Azul',verde:'Verde',dourado:'Dourado'},MAP={mau:'vermelho',medio:'azul',bom:'verde',perfeito:'dourado'};
+const K={vermelho:'#ff2d2d',azul:'#1a8cff',verde:'#19d36a',dourado:'#ffcc22'},NM={vermelho:'Vermelho',azul:'Azul',verde:'Verde',dourado:'Dourado'},MAP={mau:'vermelho',medio:'azul',bom:'verde',perfeito:'dourado'};
 const off=new Set(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tab=$('gclTab'),dr=$('gclDr'),bd=$('gclBd'),list=$('gclL');
 function items(){if(!GCX.hasUserGoal())return[];let F=[];try{F=JSON.parse(localStorage.getItem('gc_found_v1')||'[]')}catch(e){}const G=GCX.getGoal(),gg=G&&G.g.toLowerCase(),q=G?G.g:'',seen=new Set();
- return F.filter(x=>{if(!x||!x.url)return false;const cu=GCX.canon(x.url);if(seen.has(cu))return false;seen.add(cu);const demo=/simulado/.test(x.origem||'');
-  if(demo)return false; /* não misturar cartões simulados com links reais */
+ const arr=F.filter(x=>{if(!x||!x.url)return false;const cu=GCX.canon(x.url);if(seen.has(cu))return false;seen.add(cu);const demo=/simulado/.test(x.origem||'');
+  if(demo)return false;
   return !x.objetivo||String(x.objetivo).toLowerCase()===gg}).map(x=>{const demo=/simulado/.test(x.origem||''),fav=GCX.isFav&&GCX.isFav(x.url),opened=GCX.isOpened&&GCX.isOpened(x.url);
-  const R=GCX.rank(q,x.url,{t:x.titulo,s:x.resumo,demo,fav});let c=MAP[x.classe]||x.classe;if(!K[c])c=R.c;
-  return{...x,demo,fav,opened,c,sc:R.sc,rel:R.rel,why:R.why,host:GCX.hostOf(x.url),ico:demo||(GCX.isOnion&&GCX.isOnion(x.url))?'':GCX.favicon(x.url)}}).sort((a,b)=>b.sc-a.sc||(b.rel||0)-(a.rel||0)||(b.pontuacao||0)-(a.pontuacao||0))}
+  const R=GCX.rank(q,x.url,{t:x.titulo,s:x.resumo,demo,fav});const c=R.c&&K[R.c]?R.c:(MAP[x.classe]||'verde');
+  return{...x,demo,fav,opened,c,sc:R.sc,rel:R.rel,why:R.why,line:R.line,danger:!!R.danger,ddg:!!(GCX.isDdgItem&&GCX.isDdgItem(x)),host:GCX.hostOf(x.url),ico:demo||(GCX.isOnion&&GCX.isOnion(x.url))?'':GCX.favicon(x.url)}})
+  .sort((a,b)=>(b.ddg?1:0)-(a.ddg?1:0)||b.sc-a.sc||(b.rel||0)-(a.rel||0)||(b.pontuacao||0)-(a.pontuacao||0));
+ return GCX.diversify?GCX.diversify(arr,3):arr}
 let last='';function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};I.forEach(x=>cnt[x.c]++);$('gclN').textContent=I.length;
  if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c+(x.fav?'f':'')+(x.opened?'o':'')+(x.resumo||'')).join('|')+[...off].join();if(key===last)return;last=key;
  $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
  const V=I.filter(x=>!off.has(x.c));$('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=GCX.hasUserGoal()&&G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'Escreve um objetivo e toca em Procurar';
- list.innerHTML=V.slice(0,200).map(x=>{const onion=GCX.isOnion&&GCX.isOnion(x.url),ico=x.ico?`<img class="ico" src="${esc(x.ico)}" width="18" height="18" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
-  const meta=`${x.ico||x.host?ico:''}<b>${esc(x.titulo)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${esc(x.host||x.url)}${x.fonte?' · '+esc(x.fonte):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.resumo?`<small class="res">${esc(String(x.resumo).slice(0,160))}</small>`:''}`;
-  const body=x.demo||onion?`<span class="o" role="note">${meta}</span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${meta}</a>`;
+ list.innerHTML=V.slice(0,400).map(x=>{const onion=GCX.isOnion&&GCX.isOnion(x.url),ico=x.ico?`<img class="ico" src="${esc(x.ico)}" width="18" height="18" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
+  const meta=`${x.ico||x.host?ico:''}<b>${esc(x.titulo)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${esc(x.host||x.url)}${x.fonte?' · '+esc(x.fonte):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.line?`<small class="whyLine">${esc(x.line)}</small>`:''}${x.resumo?`<small class="res">${esc(String(x.resumo).slice(0,160))}</small>`:''}`;
+  const body=x.demo||onion?`<span class="o" role="note">${meta}</span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${meta}</a>`;
   const fav=`<button type="button" class="gclFav" data-u="${esc(x.url)}" data-t="${esc(x.titulo||'')}" aria-pressed="${x.fav?'true':'false'}" aria-label="${x.fav?'Tirar dos favoritos':'Marcar favorito'}">${x.fav?'★':'☆'}</button>`;
-  const more=`<details><summary>Abrir como…</summary>${x.demo||onion?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)} (outro site)</a>`).join('')}</details>`;
-  return`<li class="${x.opened?'aberto':''}" style="--k:${K[x.c]}">${fav}<span class="sc">${x.sc}</span>${body}${more}</li>`}).join('')||'<li style="--k:#444"><span class="o" role="note"><b>'+(GCX.hasUserGoal()?'Ainda nada detetado.':'Escreve um objetivo e toca em Procurar')+'</b></span></li>';
+  const more=`<details><summary>Abrir como…</summary>${x.demo||onion?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(t)} (outro site)</a>`).join('')}</details>`;
+  return`<li class="${x.opened?'aberto':''}${x.danger?' perigo':''}" style="--k:${K[x.c]}">${fav}<span class="sc">${x.sc}</span>${body}${more}</li>`}).join('')||'<li style="--k:#444"><span class="o" role="note"><b>'+(GCX.hasUserGoal()?'Ainda nada detetado.':'Escreve um objetivo e toca em Procurar')+'</b></span></li>';
  syncGraph(V)}
 /* Grafo force-directed dos links reais por domínio (código próprio, Verlet simples). Um toque = ir ao grupo, nunca abre todos. */
 const Gcv=$('gclG'),Gtx=Gcv.getContext('2d');
@@ -1995,7 +2023,9 @@ list.addEventListener('click',e=>{
   if(now-lastOpen<400){e.preventDefault();return} /* evita double-fire dedo+Pencil / click duplicado */
   lastOpen=now;
   const isItem=a.classList.contains('o')||(a.textContent||'').indexOf('Novo separador')>=0;
-  if(isItem&&!(GCX.isOnion&&GCX.isOnion(a.href))){if(GCX.markOpened)GCX.markOpened(a.href);const tit=(a.querySelector('b')||{}).textContent||a.textContent;try{if(window.__grokCrawler&&__grokCrawler.seekTo)__grokCrawler.seekTo(tit,a.href)}catch(err){}}
+  if(isItem&&!(GCX.isOnion&&GCX.isOnion(a.href))){
+    if(GCX.isDanger&&GCX.isDanger(a.href)){e.preventDefault();try{GCX.warnOpen(a.href)}catch(err){}const tit=(a.querySelector('b')||{}).textContent||a.textContent;try{if(window.__grokCrawler&&__grokCrawler.seekTo)__grokCrawler.seekTo(tit,a.href)}catch(err){}return}
+    if(GCX.markOpened)GCX.markOpened(a.href);const tit=(a.querySelector('b')||{}).textContent||a.textContent;try{if(window.__grokCrawler&&__grokCrawler.seekTo)__grokCrawler.seekTo(tit,a.href)}catch(err){}}
 },{capture:true});
 /* Isolar gestos: scroll do drawer não move o canvas; bloquear swipe-back horizontal */
 const trap=(e)=>{e.stopPropagation()};

@@ -1,18 +1,55 @@
 /* Partilhado pelas páginas 2 e 3: pontuação transparente (heurística, não é uma verificação). */
 (function(){
-const KNOWN=/(^|\.)(wikipedia\.org|wikidata\.org|wikimedia\.org|wiktionary\.org|archive\.org|github\.com|github\.io|openlibrary\.org|crossref\.org|doi\.org|openalex\.org|ycombinator\.com|virustotal\.com|osirisai\.live|gov|edu|europa\.eu|gov\.pt|pt)$/i;
+const KNOWN=/(^|\.)(wikipedia\.org|wikidata\.org|wikimedia\.org|wiktionary\.org|archive\.org|github\.com|github\.io|openlibrary\.org|crossref\.org|doi\.org|openalex\.org|ycombinator\.com|virustotal\.com|duckduckgo\.com|stackexchange\.com|stackoverflow\.com|doaj\.org|osirisai\.live|gov|edu|europa\.eu|gov\.pt)$/i;
 const BADTLD=/\.(zip|mov|xyz|top|click|link|work|gq|tk|ml|cf|ga|rest|country|loan|kim|cam)$/i;
-function safety(u,o){o=o||{};const why=[];let s=50,x;
- try{x=new URL(u)}catch(e){return{s:0,why:['endereço inválido']}}
+const SHORTENER=/^(bit\.ly|t\.co|tinyurl\.com|tiny\.cc|goo\.gl|ow\.ly|is\.gd|cutt\.ly|rebrand\.ly|shorturl\.at|lnkd\.in|buff\.ly|adf\.ly|bit\.do|s\.id|v\.gd|trib\.al|rb\.gy|tiny\.one|soo\.gd|clck\.ru|short\.io|qr\.ae)$/i;
+const EXE=/\.(exe|apk|dmg|scr|bat|cmd|msi|jar|vbs|ps1|dll|hta)(?:$|[?#])/i;
+function looksHomograph(h){return /[A-Za-z]/.test(h)&&/[\u0400-\u04FF\u0370-\u03FF]/.test(h)}
+function safety(u,o){o=o||{};const why=[];let s=50,x,danger=false,hint='';
+ try{x=new URL(u)}catch(e){return{s:0,why:['endereço inválido'],color:'vermelho',danger:true,line:'Endereço inválido · heurística, não é uma análise de segurança.',hint:'endereço inválido'}}
  const h=x.hostname;
- if(/\.onion$/i.test(h)){return{s:5,why:['endereço .onion: só abre no Tor, não verificado']}}
- if(x.protocol==='https:'){s+=20;why.push('+20 HTTPS')}else{s-=30;why.push('−30 sem HTTPS')}
- if(/^\d+\.\d+\.\d+\.\d+$/.test(h)||h.includes(':')){s-=30;why.push('−30 endereço IP')}
+ if(/\.onion$/i.test(h)){return{s:5,why:['endereço .onion: só abre no Tor, não verificado'],color:'vermelho',danger:true,line:'Endereço .onion: só abre no Tor · heurística, não é uma análise de segurança.',hint:'.onion'}}
+ if(x.protocol==='https:'){s+=20;why.push('+20 HTTPS')}else{s-=30;why.push('−30 sem HTTPS');danger=true;hint=hint||'sem HTTPS'}
+ if(/^\d+\.\d+\.\d+\.\d+$/.test(h)||(h.includes(':')&&!h.includes('.'))){s-=30;why.push('−30 endereço IP');danger=true;hint=hint||'o anfitrião é um endereço IP'}
+ if(/xn--/i.test(h)){s-=25;why.push('−25 punycode (pode imitar outro domínio)');danger=true;hint=hint||'domínio em punycode (pode imitar outro)'}
+ if(looksHomograph(h)){s-=25;why.push('−25 caracteres que podem imitar outro domínio');danger=true;hint=hint||'caracteres que podem imitar outro domínio'}
+ if(SHORTENER.test(h.replace(/^www\./i,''))){s-=25;why.push('−25 encurtador de URL');danger=true;hint=hint||'encurtador de URL'}
+ if(EXE.test(x.pathname)){s-=40;why.push('−40 ficheiro executável no endereço');danger=true;hint=hint||'ficheiro executável no endereço'}
+ if(x.username||x.password){s-=40;why.push('−40 credenciais no URL');danger=true;hint=hint||'credenciais no endereço'}
  if(KNOWN.test(h)){s+=20;why.push('+20 domínio conhecido')}
- if(BADTLD.test(h)){s-=20;why.push('−20 domínio de topo frequentemente abusado')}
+ if(BADTLD.test(h)){s-=20;why.push('−20 domínio de topo frequentemente abusado');danger=true;hint=hint||'domínio de topo frequentemente abusado'}
  if(o.fav){s+=10;why.push('+10 favorito')}
- if(o.demo){s-=25;why.push('−25 site simulado da página 1 (não existe na internet)')}
- return{s:Math.max(0,Math.min(100,s)),why}}
+ if(o.demo){s-=25;why.push('−25 site simulado da página 1 (não existe na internet)');danger=true;hint=hint||'site simulado'}
+ s=Math.max(0,Math.min(100,s));
+ if(danger)s=Math.min(s,39);
+ if(s<40)danger=true;
+ const color=s<40?'vermelho':s<60?'azul':s<80?'verde':'dourado';
+ const good=why.filter(w=>w&&w[0]==='+').map(w=>w.replace(/^\+\d+\s/,'')).slice(0,2);
+ const line=(danger?(hint||'Este endereço tem sinais de risco'):(good.join(' · ')||'Sem sinais graves no endereço'))+' · heurística, não é uma análise de segurança.';
+ return{s,why,color,danger,line,hint}}
+function isDanger(u,o){return !!safety(u,o).danger}
+function ddgSearchUrl(q){return 'https://duckduckgo.com/?q='+encodeURIComponent(String(q||'').trim())}
+function warnOpen(u){
+  return new Promise(resolve=>{
+    try{const old=document.getElementById('gcWarn');if(old)old.remove()}catch(e){}
+    const S=safety(u),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const w=document.createElement('div');w.id='gcWarn';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','gcWarnT');
+    w.innerHTML='<div class="gcWarnBox"><h2 id="gcWarnT">Este link parece pouco seguro</h2><p class="gcWarnWhy">'+esc(S.line)+'</p><p class="gcWarnUrl">'+esc(u)+'</p><p class="gcWarnNote">Isto é só uma heurística com base no endereço (HTTPS, domínio, etc.). O VirusTotal não analisou este link daqui — se quiseres uma verificação, abre-o lá tu.</p><div class="gcWarnBtns"><a class="gcWarnGo" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Abrir</a><a class="gcWarnVt" href="'+esc(vt(u))+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no VirusTotal</a><button type="button" class="gcWarnNo">Cancelar</button></div></div>';
+    const close=(ok)=>{try{w.remove()}catch(e){}resolve(!!ok)};
+    w.addEventListener('click',e=>{if(e.target===w)close(false)});
+    w.querySelector('.gcWarnNo').addEventListener('click',()=>close(false));
+    w.querySelector('.gcWarnGo').addEventListener('click',()=>{try{if(window.GCX&&GCX.markOpened)GCX.markOpened(u)}catch(e){}close(true)});
+    if(!document.getElementById('gcWarnCss')){const c=document.createElement('style');c.id='gcWarnCss';c.textContent='#gcWarn{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));font:17px -apple-system,system-ui,sans-serif}#gcWarn .gcWarnBox{background:#161b22;color:#e6edf3;border:1px solid #f85149;border-radius:16px;padding:18px 16px;max-width:480px;width:100%;box-shadow:0 12px 40px #0008}#gcWarn h2{margin:0 0 8px;font-size:20px;color:#ff7b72}#gcWarn .gcWarnWhy{margin:0 0 8px;line-height:1.4}#gcWarn .gcWarnUrl{margin:0 0 8px;color:#8b949e;font-size:13px;word-break:break-all}#gcWarn .gcWarnNote{margin:0 0 14px;color:#8b949e;font-size:13px;line-height:1.4}#gcWarn .gcWarnBtns{display:flex;flex-direction:column;gap:8px}#gcWarn a,#gcWarn button{min-height:48px;border-radius:12px;font:600 16px inherit;display:flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #30363d;cursor:pointer;touch-action:manipulation}#gcWarn .gcWarnGo{background:#da3633;color:#fff;border-color:#da3633}#gcWarn .gcWarnVt{background:#21262d;color:#e6edf3}#gcWarn .gcWarnNo{background:transparent;color:#e6edf3}';document.head.appendChild(c)}
+    document.body.appendChild(w);
+    try{w.querySelector('.gcWarnNo').focus()}catch(e){}
+  })}
+function isDdgItem(x){return /duckduckgo/i.test(String((x&&(x.fonte||x.src||x.origem))||''))}
+function diversify(items,cap){cap=cap==null?3:cap;const lead=[],rest=[];
+ items.forEach(x=>{(isDdgItem(x)&&lead.length<20?lead:rest).push(x)});
+ const n={},out=lead.slice(),post=[];
+ out.forEach(x=>{const h=hostOf(x.url||x.u||'');if(h)n[h]=(n[h]||0)+1});
+ rest.forEach(x=>{const h=hostOf(x.url||x.u||'')||'_';if((n[h]||0)<cap){out.push(x);n[h]=(n[h]||0)+1}else post.push(x)});
+ return out.concat(post)}
 function osirisLinks(){const b='https://www.osirisai.live/?layers=';return[['Osiris · marítimo',b+'maritime'],['Osiris · aviões',b+'flights'],['Osiris · câmaras',b+'cctv'],['Osiris · tudo',b+'flights,maritime,cctv']]}
 const vt=u=>'https://www.virustotal.com/gui/search/'+encodeURIComponent(u);
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const r=document.execCommand('copy');a.remove();return r}}
@@ -24,18 +61,39 @@ async function j(sig,u){const c=new AbortController(),t=setTimeout(()=>c.abort('
  catch(e){throw new Error(sig&&sig.aborted?'cancelado':c.signal.aborted?'sem resposta (15 s)':(navigator.onLine?e.message:'sem internet'))}finally{clearTimeout(t);sig&&sig.removeEventListener('abort',on)}}
 const E=encodeURIComponent;
 // cada fonte: nome, autoridade (0–20), função que devolve [{t,u,s}]
+function wikiSrc(lang,label,auth){return [label,auth,async (q,sig)=>{
+  const d=await j(sig,`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${E(q)}&format=json&origin=*&srlimit=30`);
+  return ((d.query&&d.query.search)||[]).map(x=>({t:x.title,u:'https://'+lang+'.wikipedia.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))}] }
 const SRC=[
-['Wikipédia (pt)',20,async (q,sig)=>(await j(sig,`https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${E(q)}&format=json&origin=*&srlimit=10`)).query.search.map(x=>({t:x.title,u:'https://pt.wikipedia.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))],
-['Wikidata',15,async (q,sig)=>(await j(sig,`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${E(q)}&language=pt&uselang=pt&format=json&origin=*&limit=8`)).search.map(x=>({t:x.label||x.id,u:'https://www.wikidata.org/wiki/'+x.id,s:x.description||''}))],
-['DuckDuckGo (resposta rápida)',12,async (q,sig)=>{const d=await j(sig,`https://api.duckduckgo.com/?q=${E(q)}&format=json&no_html=1&skip_disambig=1`),o=[];if(d.AbstractURL)o.push({t:d.Heading||q,u:d.AbstractURL,s:d.AbstractText||''});(d.RelatedTopics||[]).flatMap(x=>x.Topics||[x]).slice(0,8).forEach(x=>x.FirstURL&&o.push({t:strip(x.Text).slice(0,90)||x.FirstURL,u:x.FirstURL,s:strip(x.Text)}));return o}],
-['Internet Archive',15,async (q,sig)=>(await j(sig,`https://archive.org/advancedsearch.php?q=${E(q)}&fl[]=identifier&fl[]=title&fl[]=description&rows=10&output=json`)).response.docs.map(x=>({t:strip(Array.isArray(x.title)?x.title[0]:x.title)||x.identifier,u:'https://archive.org/details/'+x.identifier,s:strip(Array.isArray(x.description)?x.description[0]:x.description).slice(0,200)}))],
-['Open Library',14,async (q,sig)=>(await j(sig,`https://openlibrary.org/search.json?q=${E(q)}&limit=10&fields=key,title,author_name,first_publish_year`)).docs.map(x=>({t:x.title,u:'https://openlibrary.org'+x.key,s:[(x.author_name||[]).slice(0,2).join(', '),x.first_publish_year].filter(Boolean).join(' · ')}))],
-['Crossref (artigos)',14,async (q,sig)=>(await j(sig,`https://api.crossref.org/works?query=${E(q)}&rows=8&select=DOI,title,container-title`)).message.items.map(x=>({t:(x.title||[])[0]||x.DOI,u:'https://doi.org/'+x.DOI,s:(x['container-title']||[])[0]||''}))],
-['OpenAlex (artigos)',14,async (q,sig)=>{const d=await j(sig,`https://api.openalex.org/works?search=${E(q)}&per-page=8&select=id,doi,display_name,publication_year,primary_location&mailto=odinmorningstars@users.noreply.github.com`);
+['DuckDuckGo (resposta rápida)',20,async (q,sig)=>{
+  const d=await j(sig,`https://api.duckduckgo.com/?q=${E(q)}&format=json&no_html=1&skip_disambig=1`),o=[],seen=new Set();
+  const add=(t,u,s)=>{if(!u||seen.has(u))return;seen.add(u);o.push({t:strip(t).slice(0,120)||u,u,s:strip(s||'')})};
+  if(d.AbstractURL)add(d.Heading||q,d.AbstractURL,d.AbstractText||'');
+  (d.Results||[]).forEach(x=>x&&x.FirstURL&&add(x.Text||x.FirstURL,x.FirstURL,x.Text));
+  const walk=xs=>{(xs||[]).forEach(x=>{if(x&&x.FirstURL)add(x.Text||x.FirstURL,x.FirstURL,x.Text);if(x&&x.Topics)walk(x.Topics)})};
+  walk(d.RelatedTopics);return o.slice(0,40)}],
+wikiSrc('pt','Wikipédia (pt)',20),
+wikiSrc('en','Wikipédia (en)',16),
+wikiSrc('es','Wikipédia (es)',14),
+['Wikidata',15,async (q,sig)=>(await j(sig,`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${E(q)}&language=pt&uselang=pt&format=json&origin=*&limit=25`)).search.map(x=>({t:x.label||x.id,u:'https://www.wikidata.org/wiki/'+x.id,s:x.description||''}))],
+['Wikimedia Commons',12,async (q,sig)=>{const d=await j(sig,`https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=${E(q)}&format=json&origin=*&srlimit=20`);
+  return ((d.query&&d.query.search)||[]).map(x=>({t:x.title,u:'https://commons.wikimedia.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))}],
+['Wikcionário (pt)',12,async (q,sig)=>{const d=await j(sig,`https://pt.wiktionary.org/w/api.php?action=query&list=search&srsearch=${E(q)}&format=json&origin=*&srlimit=15`);
+  return ((d.query&&d.query.search)||[]).map(x=>({t:x.title,u:'https://pt.wiktionary.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))}],
+['Internet Archive',15,async (q,sig)=>(await j(sig,`https://archive.org/advancedsearch.php?q=${E(q)}&fl[]=identifier&fl[]=title&fl[]=description&rows=30&output=json`)).response.docs.map(x=>({t:strip(Array.isArray(x.title)?x.title[0]:x.title)||x.identifier,u:'https://archive.org/details/'+x.identifier,s:strip(Array.isArray(x.description)?x.description[0]:x.description).slice(0,200)}))],
+['Open Library',14,async (q,sig)=>(await j(sig,`https://openlibrary.org/search.json?q=${E(q)}&limit=30&fields=key,title,author_name,first_publish_year`)).docs.map(x=>({t:x.title,u:'https://openlibrary.org'+x.key,s:[(x.author_name||[]).slice(0,2).join(', '),x.first_publish_year].filter(Boolean).join(' · ')}))],
+['Crossref (artigos)',14,async (q,sig)=>(await j(sig,`https://api.crossref.org/works?query=${E(q)}&rows=20&select=DOI,title,container-title`)).message.items.map(x=>({t:(x.title||[])[0]||x.DOI,u:'https://doi.org/'+x.DOI,s:(x['container-title']||[])[0]||''}))],
+['OpenAlex (artigos)',14,async (q,sig)=>{const d=await j(sig,`https://api.openalex.org/works?search=${E(q)}&per-page=25&select=id,doi,display_name,publication_year,primary_location&mailto=odinmorningstars@users.noreply.github.com`);
   return (d.results||[]).map(x=>{const doi=String(x.doi||'').replace(/^https?:\/\/doi\.org\//i,''),loc=x.primary_location||{},u=doi?('https://doi.org/'+doi):(loc.landing_page_url||x.id);const src=loc.source&&loc.source.display_name;
    return{t:strip(x.display_name)||u,u,s:[src,x.publication_year].filter(Boolean).join(' · ')}})}],
-['GitHub',10,async (q,sig)=>(await j(sig,`https://api.github.com/search/repositories?q=${E(q)}&per_page=8`)).items.map(x=>({t:x.full_name,u:x.html_url,s:(x.description||'')+' · ★'+x.stargazers_count}))],
-['Hacker News',8,async (q,sig)=>(await j(sig,`https://hn.algolia.com/api/v1/search?query=${E(q)}&hitsPerPage=8&tags=story`)).hits.filter(x=>x.url||x.objectID).map(x=>({t:x.title||x.story_title||'(sem título)',u:x.url||'https://news.ycombinator.com/item?id='+x.objectID,s:(x.points||0)+' pontos'}))]];
+['DOAJ (revistas abertas)',13,async (q,sig)=>{const d=await j(sig,`https://doaj.org/api/search/articles/${E(q)}?page=1&pageSize=20`);
+  return (d.results||[]).map(x=>{const b=x.bibjson||{},dois=(b.identifier||[]).filter(i=>i&&i.type==='doi').map(i=>i.id),links=(b.link||[]).map(l=>l&&l.url).filter(Boolean);
+    const https=links.find(u=>/^https:/i.test(u));const u=(dois[0]?('https://doi.org/'+dois[0]):https)||links[0];
+    return u&&{t:strip(b.title)||u,u,s:strip((b.journal&&b.journal.title)||'')} }).filter(Boolean)}],
+['Stack Overflow',10,async (q,sig)=>{const d=await j(sig,`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${E(q)}&site=stackoverflow&pagesize=20&filter=default`);
+  return (d.items||[]).filter(x=>x&&x.link).map(x=>({t:strip(x.title)||x.link,u:x.link,s:(x.score||0)+' votos · '+(x.tags||[]).slice(0,3).join(', ')}))}],
+['GitHub',10,async (q,sig)=>(await j(sig,`https://api.github.com/search/repositories?q=${E(q)}&per_page=20`)).items.map(x=>({t:x.full_name,u:x.html_url,s:(x.description||'')+' · ★'+x.stargazers_count}))],
+['Hacker News',8,async (q,sig)=>(await j(sig,`https://hn.algolia.com/api/v1/search?query=${E(q)}&hitsPerPage=20&tags=story`)).hits.filter(x=>x.url||x.objectID).map(x=>({t:x.title||x.story_title||'(sem título)',u:x.url||'https://news.ycombinator.com/item?id='+x.objectID,s:(x.points||0)+' pontos'}))]];
 
 async function searchAll(q,sig,cb){await Promise.allSettled(SRC.map(async([n,a,f])=>{try{const raw=await f(q,sig);const r=(Array.isArray(raw)?raw:[]).filter(x=>x&&x.u).map(x=>({...x,src:n,auth:a}));cb(n,{s:r.length+' resultados',ok:1,n:r.length},r)}catch(e){cb(n,{s:'erro ('+e.message+')',err:1},null)}}))}
 const GK='gc_goal_v1',GS='gc_goal_status_v1',FK='gc_found_v1',GU='gc_goal_user_v1';
@@ -90,8 +148,7 @@ function relevance(q,t,s,u){q=fold(q);const why=[];if(!q)return{r:0,why:['sem te
  return{r:Math.max(0,Math.min(100,r)),why}}
 function rank(q,url,o){o=o||{};const S=safety(url,{demo:!!o.demo,fav:!!o.fav});const R=relevance(q,o.t||o.titulo||'',o.s||o.resumo||o.res||'',url);
  let sc=q?Math.round(S.s*.4+R.r*.6):S.s;if(o.demo)sc=Math.round(sc*.45);if(o.fav)sc=Math.min(100,sc+8);
- let c;if(S.s<40||(q&&R.r<25))c='vermelho';else if(S.s<60||(q&&R.r<45))c='azul';else if(q&&R.r>=70&&S.s>=70)c='dourado';else c='verde';
- return{sc:Math.max(0,Math.min(100,sc)),c,seg:S.s,rel:R.r,why:S.why.concat(R.why)}}
+ return{sc:Math.max(0,Math.min(100,sc)),c:S.color,seg:S.s,rel:R.r,why:S.why.concat(R.why),line:S.line,danger:S.danger}}
 function getHist(){try{const a=JSON.parse(localStorage.getItem(GH));return(Array.isArray(a)?a:[]).map(x=>String(x||'').trim()).filter(x=>x&&!isDefaultGoal(x)).filter((x,i,arr)=>arr.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).slice(0,8)}catch(e){return[]}}
 function pushHist(g){g=String(g||'').trim();if(!g||isDefaultGoal(g))return;try{localStorage.setItem(GH,JSON.stringify([g,...getHist().filter(x=>x.toLowerCase()!==g.toLowerCase())].slice(0,8)))}catch(e){}emit('gc-hist')}
 function getOpened(){try{const a=JSON.parse(localStorage.getItem(GO));return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -103,7 +160,7 @@ function toggleFav(t,u){const cu=canon(u);if(!cu)return false;let L=listSaved(),
  if(i>=0){L[i].f=!L[i].f;if(t&&!L[i].t)L[i].t=t}else L.unshift({t:t||cu,u:cu,f:true});
  try{localStorage.setItem(LK,JSON.stringify(L.slice(0,200)))}catch(e){}emit('gc-fav');return isFav(cu)}
 function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const have=new Set(F.map(x=>canon(x.url)));items.forEach(x=>{const u=canon(x.u);if(!u||have.has(u))return;have.add(u);F.push({k:u,titulo:x.t,url:u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
- localStorage.setItem(FK,JSON.stringify(F.slice(-400)));emit('gc-found')}catch(e){}}
+ localStorage.setItem(FK,JSON.stringify(F.slice(-800)));emit('gc-found')}catch(e){}}
 let gAC,gT;
 function runGoal(g){clearTimeout(gT);if(gAC)gAC.abort();g=String(g||'').trim();if(!g)return;gT=setTimeout(async()=>{gAC=new AbortController();const sig=gAC.signal,st={g,state:'a procurar…',src:{},n:0,t:Date.now()};
  const put=()=>{if(sig.aborted)return;try{localStorage.setItem(GS,JSON.stringify(st))}catch(e){}emit('gc-goal-status')};SRC.forEach(([n])=>st.src[n]={s:'a procurar…'});put();
@@ -134,21 +191,21 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v15';
+const VER='v16';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v15')return;sessionStorage.setItem('gc_sw_rel','v15')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v16')return;sessionStorage.setItem('gc_sw_rel','v16')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=15').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=16').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
-window.GCX={safety,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
+window.GCX={safety,isDanger,warnOpen,diversify,isDdgItem,ddgSearchUrl,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
 function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
  b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
  b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);
