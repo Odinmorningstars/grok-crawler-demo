@@ -124,9 +124,9 @@ $('clr').onclick=()=>{const os=strokes,oi=img;strokes=[];img=null;draw();localSt
 $('png').onclick=()=>{const o=document.createElement('canvas');o.width=C.width;o.height=C.height;const g=o.getContext('2d');g.fillStyle='#f6f3e8';g.fillRect(0,0,o.width,o.height);g.drawImage(C,0,0);o.toBlob(b=>dl(b,'notas-'+new Date().toISOString().slice(0,10)+'.png'),'image/png')};
 const sv=localStorage.getItem(PK);if(sv){img=new Image();img.onload=draw;img.src=sv}
 let lw=0;addEventListener('resize',()=>{if(C.clientWidth!==lw){lw=C.clientWidth;size()}});lw=C.clientWidth;size();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=18').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=19').catch(()=>{});
 </script>
-<script src="gc-common.js?v=18"></script>
+<script src="gc-common.js?v=19"></script>
 <script>
 (()=>{const FK='gc_found_v1',$=id=>document.getElementById(id);let shown=new Set();
 const col=s=>s>=80?'#1a7f37':s>=60?'#0969da':s>=40?'#9a6700':'#cf222e';

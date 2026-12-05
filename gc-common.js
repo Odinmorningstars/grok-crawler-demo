@@ -191,21 +191,74 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v18';
+const VER='v19';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v18')return;sessionStorage.setItem('gc_sw_rel','v18')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v19')return;sessionStorage.setItem('gc_sw_rel','v19')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=18').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=19').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
-window.GCX={safety,isDanger,warnOpen,diversify,isDdgItem,ddgSearchUrl,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
+
+function peekLink(x){
+  x=x||{};const u=x.u||x.url||'';
+  return new Promise(resolve=>{
+    try{const old=document.getElementById('gclPeek');if(old)old.remove()}catch(e){}
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const w=document.createElement('div');w.id='gclPeek';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','gclPeekT');
+    const onion=typeof isOnion==='function'&&isOnion(u);
+    const danger=typeof isDanger==='function'&&!!u&&isDanger(u);
+    const title=x.t||x.titulo||u||'Link';
+    const host=x.host||(typeof hostOf==='function'?hostOf(u):'');
+    const line=x.line||'';
+    const res=x.resumo||x.s||'';
+    const fonte=x.fonte||x.src||'';
+    w.innerHTML='<div class="gclPeekBox"><h2 id="gclPeekT">Inspecionar</h2><p class="gclPeekTitle">'+esc(title)+'</p><p class="gclPeekUrl">'+esc(host?(host+' · '+u):u)+'</p>'
+      +(fonte?'<p class="gclPeekMeta">Fonte: '+esc(fonte)+'</p>':'')
+      +(line?'<p class="gclPeekWhy">'+esc(line)+'</p>':'')
+      +(res?'<p class="gclPeekRes">'+esc(String(res).slice(0,220))+'</p>':'')
+      +'<p class="gclPeekNote">Isto é só uma vista do endereço e da heurística. O VirusTotal não analisou este link daqui.</p>'
+      +'<div class="gclPeekBtns">'
+      +(onion?'<span class="gclPeekOff">.onion — só no Tor</span>':(u?('<button type="button" class="gclPeekGo">Abrir</button>'):''))
+      +(u?'<button type="button" class="gclPeekCp">Copiar endereço</button>':'')
+      +(u?'<a class="gclPeekVt" href="'+esc(vt(u))+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no VirusTotal</a>':'')
+      +'<button type="button" class="gclPeekNo">Fechar</button></div></div>';
+    const close=(how)=>{try{w.remove()}catch(e){}resolve(how||'close')};
+    w.addEventListener('click',e=>{if(e.target===w)close('backdrop')});
+    w.querySelector('.gclPeekNo').addEventListener('click',()=>close('close'));
+    const cp=w.querySelector('.gclPeekCp');
+    if(cp)cp.addEventListener('click',async()=>{try{await copy(u);cp.textContent='Copiado ✓';setTimeout(()=>cp.textContent='Copiar endereço',1200)}catch(e){}});
+    const go=w.querySelector('.gclPeekGo');
+    if(go)go.addEventListener('click',()=>{
+      if(danger){close('open');try{warnOpen(u)}catch(e){}return}
+      try{if(window.GCX&&GCX.markOpened)GCX.markOpened(u)}catch(e){}
+      try{const nw=window.open(u,'_blank','noopener,noreferrer');if(nw)try{nw.opener=null}catch(e){}}catch(e){}
+      close('open');
+    });
+    if(!document.getElementById('gclPeekCss')){
+      const c=document.createElement('style');c.id='gclPeekCss';
+      c.textContent='#gclPeek{position:fixed;inset:0;z-index:79;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));font:17px -apple-system,system-ui,sans-serif}'
+        +'#gclPeek .gclPeekBox{background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:16px;padding:18px 16px;max-width:480px;width:100%;box-shadow:0 12px 40px #0008}'
+        +'#gclPeek h2{margin:0 0 8px;font-size:20px}'
+        +'#gclPeek .gclPeekTitle{margin:0 0 6px;font-weight:600;line-height:1.3}'
+        +'#gclPeek .gclPeekUrl,#gclPeek .gclPeekMeta,#gclPeek .gclPeekWhy,#gclPeek .gclPeekRes,#gclPeek .gclPeekNote{margin:0 0 8px;color:#8b949e;font-size:13px;line-height:1.4;word-break:break-all}'
+        +'#gclPeek .gclPeekWhy{color:#ffd24a;word-break:normal}'
+        +'#gclPeek .gclPeekBtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}'
+        +'#gclPeek a,#gclPeek button{min-height:48px;border-radius:12px;font:600 16px inherit;display:flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #30363d;cursor:pointer;touch-action:manipulation;color:#e6edf3;background:#21262d}'
+        +'#gclPeek .gclPeekGo{background:#238636;border-color:#238636;color:#fff}'
+        +'#gclPeek .gclPeekNo{background:transparent}';
+      document.head.appendChild(c);
+    }
+    document.body.appendChild(w);
+    try{(w.querySelector('.gclPeekNo')||w).focus()}catch(e){}
+  })}
+window.GCX={safety,isDanger,warnOpen,peekLink,diversify,isDdgItem,ddgSearchUrl,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
 function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
  b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
  b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);

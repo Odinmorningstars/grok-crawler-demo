@@ -238,6 +238,39 @@
     .tag { animation:none; } .tag .bar { animation:none; width:100%; }
     * { transition-duration:.01s !important; }
   }
+
+  #goalSrc { display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; max-width:min(100%, 820px);
+    padding:0 0 4px; margin:4px 0 0; touch-action:pan-x; }
+  #goalSrc[hidden] { display:none !important; }
+  #goalSrc .gSrc { flex:0 0 auto; min-height:36px; padding:0 10px; border-radius:999px; border:1px solid var(--line);
+    background:var(--ui2); color:var(--txt2); font:600 12px -apple-system,system-ui,sans-serif; white-space:nowrap; }
+  #goalSrc .gSrc.ok { border-color:var(--c-bom); color:var(--c-bom); }
+  #goalSrc .gSrc.er { border-color:var(--c-mau); color:var(--c-mau); }
+  #goalSrc .gSrc.wait { border-color:var(--man); color:var(--man); }
+  #gclFocusBanner { position:fixed; z-index:8; right:max(10px, var(--sar)); top:42%;
+    display:none; align-items:center; gap:8px; min-height:48px; max-width:min(46vw, 240px);
+    padding:0 8px 0 12px; border-radius:12px; border:1px solid var(--line); background:var(--ui); color:var(--fg);
+    font:600 13px -apple-system,system-ui,sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.28); pointer-events:auto; }
+  body.landscape #gclFocusBanner { right:calc(330px + 16px + var(--sar)); top:auto; bottom:calc(16px + var(--sab)); }
+  body.gcl-focus #gclFocusBanner { display:flex; }
+  #gclFocusBanner b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #gclFocusX { min-width:48px; min-height:48px; border:0; border-radius:10px; background:var(--ui2); color:var(--fg); font:600 18px inherit; touch-action:manipulation; }
+  body.gcl-focus #page a.lnk:not(.host-on) { opacity:.22; filter:grayscale(.35); }
+  #gclTools { display:flex; gap:8px; align-items:stretch; margin:0 0 8px; flex-shrink:0; flex-wrap:wrap; }
+  #gclQ { flex:1 1 140px; min-height:48px; min-width:0; border-radius:10px; border:1px solid #2a3240; background:#0d1117; color:#e6edf3;
+    padding:0 12px; font:16px -apple-system,system-ui,sans-serif; }
+  #gclGrp { flex:0 0 auto; min-height:48px; min-width:48px; padding:0 12px; border-radius:10px; border:1px solid #2a3240;
+    background:#161b22; color:#e6edf3; font:600 14px inherit; touch-action:manipulation; }
+  #gclGrp[aria-pressed=true] { background:#1f6feb; color:#fff; border-color:#1f6feb; }
+  #gclDom { display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch; flex-wrap:nowrap; margin:0 0 8px; flex-shrink:0; padding:0 0 4px; touch-action:pan-x; }
+  #gclDom[hidden] { display:none !important; }
+  #gclDom button { flex:0 0 auto; min-height:48px; padding:0 12px; border-radius:999px; border:1px solid #2a3240;
+    background:#161b22; color:#e6edf3; font:600 13px inherit; touch-action:manipulation; white-space:nowrap; }
+  #gclDom button[aria-pressed=true] { background:#238636; border-color:#238636; color:#fff; }
+  #gclL li.gclSec { list-style:none; padding:10px 12px; min-height:48px; display:flex; align-items:center;
+    font:700 13px -apple-system,system-ui,sans-serif; color:#8fa0b8; letter-spacing:.04em; background:#0d1117; position:sticky; top:0; z-index:1; border-bottom:1px solid #2a3240; }
+  #gclL mark { background:#ffcc22; color:#111; border-radius:2px; padding:0 1px; }
+
 </style>
 </head>
 <body class="landscape th-noite">
@@ -252,7 +285,7 @@
     <button type="button" data-m="busca" class="on">⟳ AUTOMÁTICO</button>
     <button type="button" data-m="manual">✍ MANUAL</button>
   </div>
-  <div id="goalBox"><form id="goalForm" action="" method="get" role="search" onsubmit="return false"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="" placeholder="ex.: porta" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"><button type="submit" id="goalGo">Procurar</button><button type="button" id="goalStop" hidden>Parar</button><a id="goalDDG" hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no DuckDuckGo</a></form><div id="goalLive" aria-live="polite"></div><div id="goalHist" hidden role="list" aria-label="Objetivos recentes"></div></div>
+  <div id="goalBox"><form id="goalForm" action="" method="get" role="search" onsubmit="return false"><label for="goal">objetivo</label><input id="goal" type="search" inputmode="search" enterkeyhint="search" value="" placeholder="ex.: porta" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Objetivo da procura"><button type="submit" id="goalGo">Procurar</button><button type="button" id="goalStop" hidden>Parar</button><a id="goalDDG" hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no DuckDuckGo</a></form><div id="goalLive" aria-live="polite"></div><div id="goalSrc" hidden role="status"></div><div id="goalHist" hidden role="list" aria-label="Objetivos recentes"></div></div>
   <div id="tools">
     <button type="button" class="tb" id="bTema" title="Tema (T)">◐ <span id="temaNome">noite</span></button>
     <button type="button" class="tb" id="bSom" title="Sons" aria-pressed="false">🔇 Sons</button>
@@ -260,6 +293,8 @@
   </div>
 </div>
 <div id="hint"></div>
+<div id="gclFocusBanner" hidden><b id="gclFocusName"></b><button type="button" id="gclFocusX" aria-label="Mostrar todos os domínios">✕</button></div>
+
 
 <div id="dock">
   <div id="btns">
@@ -617,6 +652,8 @@
     const onion = window.GCX && GCX.isOnion && GCX.isOnion(p.u);
     if (onion || !p.real) { l.el.href = '#'; l.el.removeAttribute('target'); l.el.setAttribute('aria-disabled','true'); }
     else { l.el.href = p.u; l.el.target = '_blank'; l.el.rel = 'noopener noreferrer'; l.el.setAttribute('referrerpolicy','no-referrer'); l.el.removeAttribute('aria-disabled'); }
+    if (p.host) l.el.dataset.host = p.host;
+    l.el.classList.toggle('host-on', !window.__gclFocusHost || window.__gclFocusHost === p.host);
     let yw = l.el.querySelector('.why');
     if (p.line) { if (!yw) { yw = document.createElement('span'); yw.className = 'why'; l.el.appendChild(yw); } yw.textContent = p.line; }
     l.el.classList.toggle('danger', !!p.danger);
@@ -631,6 +668,8 @@
     const onion = window.GCX && GCX.isOnion && GCX.isOnion(p.u);
     if (onion || !p.real) { a.href = '#'; a.setAttribute('aria-disabled','true'); }
     else { a.href = p.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('referrerpolicy','no-referrer'); }
+    if (p.host) a.dataset.host = p.host;
+    a.classList.toggle('host-on', !window.__gclFocusHost || window.__gclFocusHost === p.host);
     if (p.line) { const yw = document.createElement('span'); yw.className = 'why'; yw.textContent = p.line; a.appendChild(yw); }
     if (p.danger) a.classList.add('danger');
     a.addEventListener('click', onCardClick);
@@ -1018,7 +1057,7 @@
   const penActive = () => P.down && P.type === 'pen' || performance.now() - penSeenT < 1200;
   const touches = new Map();                                 // dedos no palco (para pinça / toque a dois)
   let pinch = null, twoTap = null;
-  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav'));
+  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav,#gclPeek,#gclFocusBanner'));
 
   function setRBase(v, show){
     const old = S.Rbase; S.Rbase = clamp(Math.round(v), R_MIN, R_MAX);
@@ -1045,7 +1084,7 @@
   }
   function movePointer(e){
     const nx = e.clientX, ny = e.clientY;
-    if (P.down && Math.hypot(nx - P.downX, ny - P.downY) > 16) P.dragged = true;
+    if (P.down && Math.hypot(nx - P.downX, ny - P.downY) > 16) { P.dragged = true; try{clearTimeout(P.peekT)}catch(e){} }
     if (nx !== P.x || ny !== P.y || e.pointerType === 'pen') P.t = performance.now();
     P.x = nx; P.y = ny; P.type = e.pointerType || 'mouse';
     if (e.pointerType === 'pen') { penSeenT = performance.now(); P.pressure = P.down ? (e.pressure || 0.5) : 0; if (!P.down) P.hoverT = performance.now(); readTilt(e); }
@@ -1074,7 +1113,15 @@
     P.downX = e.clientX; P.downY = e.clientY; P.downLink = e.target === grok ? null : linkAt(e.clientX, e.clientY);
     movePointer(e);
     if (e.target !== grok && !P.downLink) { try { page.setPointerCapture?.(e.pointerId); } catch(_){} }
-    if (P.downLink) { P.downLink.el.classList.add('tapped'); }
+    if (P.downLink) { P.downLink.el.classList.add('tapped');
+      try{clearTimeout(P.peekT)}catch(e){}
+      const hold=P.downLink;
+      P.peekT=setTimeout(()=>{
+        if (!P.down || P.dragged || P.downLink!==hold || !hold.page || !hold.page.real) return;
+        P.longPeek=true;
+        try{ if(window.GCX&&GCX.peekLink) GCX.peekLink({t:hold.page.t||hold.page.ti,u:hold.page.u,host:hold.page.host,fonte:hold.page.fonte,line:hold.page.line,resumo:hold.page.d||hold.page.resumo}); }catch(err){}
+      }, 520);
+    }
   });
   addEventListener('pointermove', e => {
     const type = e.pointerType || 'mouse';
@@ -1115,7 +1162,9 @@
     if (P.id !== e.pointerId) return;
     const l = P.downLink;
     if (l) l.el.classList.remove('tapped');
-    const isTap = !cancelled && P.down && !P.dragged && performance.now() - P.downT < 450;
+    try{clearTimeout(P.peekT)}catch(e){}
+    const peeked=!!P.longPeek; P.longPeek=false;
+    const isTap = !cancelled && P.down && !P.dragged && !peeked && performance.now() - P.downT < 450;
     if (isTap && l && linkAt(e.clientX, e.clientY) === l) tapLink(l);
     P.down = false; P.id = null; P.downLink = null; P.pressure = 0;
     if (type === 'pen') { penSeenT = performance.now(); P.hoverT = performance.now(); }
@@ -1158,7 +1207,7 @@
 
   // bloquear gestos do iOS (zoom, duplo toque, lupa, menu de toque longo) fora do painel
   ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive:false }));
-  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,input,textarea'))) e.preventDefault(); }, { passive:false });
+  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,#gclQ,#gclDom,#goalSrc,#gclPeek,#gclFocusBanner,input,textarea'))) e.preventDefault(); }, { passive:false });
   document.addEventListener('touchstart', e => { if (e.touches.length > 1 && !isUI(e.target)) e.preventDefault(); }, { passive:false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => { const now = performance.now();
@@ -1785,6 +1834,11 @@
 
   // gancho para testes automáticos (não interfere com o uso normal)
   window.__grokCrawler = { S, P, get links(){ return links; }, get edges(){ return edges; }, history, hidden, particles,
+    applyHostFocus(){ document.body.classList.toggle('gcl-focus', !!window.__gclFocusHost);
+      const ban=$('gclFocusBanner');
+      if(ban){ const on=!!window.__gclFocusHost; ban.hidden=!on; const nm=$('gclFocusName'); if(nm)nm.textContent=window.__gclFocusHost||''; }
+      (typeof links!=='undefined'?links:[]).forEach(l=>{ if(l&&l.el) l.el.classList.toggle('host-on', !window.__gclFocusHost || (l.page&&l.page.host)===window.__gclFocusHost); });
+    },
     step, draw, drawMini, frameTick, buildReport, exportar, setTheme, setPaused, setSpeed, setCount, setMode, resetSite, applyFilter, showIntro, renderTop5, beginFromGoal, seekTo, applyRealSite, realFound,
     relayout(){ computeLayout(); if (links.length) relayoutLinks(); else { measure(); miniDirty = true; } } };
 })();
@@ -1796,8 +1850,10 @@
   <b>🔗 Links detetados <span id="gclC"></span></b>
   <button id="gclX" type="button" aria-label="Fechar barra de links">✕</button>
 </header>
+<div id="gclTools"><input id="gclQ" type="search" inputmode="search" enterkeyhint="search" placeholder="Filtrar título, domínio ou fonte…" aria-label="Filtrar links" autocomplete="off" spellcheck="false"><button type="button" id="gclGrp" aria-pressed="false" title="Agrupar por domínio">Por domínio</button></div>
+<div id="gclDom" hidden role="listbox" aria-label="Filtrar por domínio"></div>
 <div id="gclF" role="group" aria-label="Filtrar por cor"></div>
-<p class="gclHint">Ordem: melhor → pior (heurística de segurança + pontuação do crawler; não é uma análise). Toca num link para o abrir num separador novo — um de cada vez. Os links do site simulado não existem na internet.</p>
+<p class="gclHint">Ordem: melhor → pior (heurística). Toca para abrir um link; mantém o dedo (toque longo) para inspecionar sem abrir. Filtra por texto ou domínio — o ecrã esbate os outros. Os links do site simulado não existem na internet.</p>
 <div id="gclS"></div>
 <p class="gclHint" id="gclSafe">A cor (vermelho a dourado) é uma heurística com base no endereço (HTTPS, domínio, etc.), não é uma análise de segurança nem do VirusTotal.</p>
 <canvas id="gclG" width="360" height="168" aria-label="Grafo dos domínios dos links reais"></canvas>
@@ -1915,7 +1971,7 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js?v=18"></script>
+<script src="gc-common.js?v=19"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
 function paintStop(){const b=$('goalStop');if(!b)return;const searching=GCX.isSearching&&GCX.isSearching();
@@ -1925,14 +1981,22 @@ function paintHist(){const el=$('goalHist');if(!el||!GCX.getHist)return;const H=
  el.innerHTML=H.map(w=>'<button type="button" class="gChip" role="listitem" data-g="'+encodeURIComponent(w)+'">'+String(w).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</button>').join('')}
 function paintDDG(){const a=$('goalDDG');if(!a||!window.GCX||!GCX.ddgSearchUrl)return;const w=((g&&g.value)||'').trim()||((GCX.hasUserGoal()&&GCX.getGoal()&&GCX.getGoal().g)||'');
  if(!w){a.hidden=true;a.removeAttribute('href');return}a.hidden=false;a.href=GCX.ddgSearchUrl(w);a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('referrerpolicy','no-referrer')}
-function paintGoalLive(){paintDDG();const el=$('goalLive');if(!el||!window.GCX)return;const G=GCX.hasUserGoal()?GCX.getGoal():null,S=GCX.getStatus();
+function paintGoalLive(){paintDDG();const el=$('goalLive'),box=$('goalSrc');if(!el||!window.GCX)return;const G=GCX.hasUserGoal()?GCX.getGoal():null,S=GCX.getStatus();
  paintStop();
- if(!G){el.textContent='À espera do objetivo. Escreve um termo e toca em Procurar.';return}
- if(!S||S.g!==G.g){el.textContent='Objetivo: «'+G.g+'» · à espera';return}
- if(S.stopped){el.textContent='Parado · '+(S.n||0)+' links para «'+G.g+'»';return}
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const paintSrc=()=>{if(!box)return;const src=S&&S.src&&S.g===(G&&G.g)?S.src:null;
+  if(!src||!Object.keys(src).length){box.hidden=true;box.innerHTML='';return}
+  box.hidden=false;
+  const secs=(S.t&&!S.done)?Math.max(0,Math.round((Date.now()-S.t)/1000))+' s':'';
+  box.innerHTML=(secs?`<span class="gSrc wait">${esc(secs)}</span>`:'')+Object.entries(src).map(([n,v])=>{
+    const cls=v&&v.err?'er':(v&&v.ok?'ok':'wait');
+    return `<span class="gSrc ${cls}">${esc(n)} · ${esc((v&&v.s)||'…')}</span>`}).join('')}
+ if(!G){el.textContent='À espera do objetivo. Escreve um termo e toca em Procurar.';if(box){box.hidden=true;box.innerHTML=''}return}
+ if(!S||S.g!==G.g){el.textContent='Objetivo: «'+G.g+'» · à espera';if(box){box.hidden=true;box.innerHTML=''}return}
+ if(S.stopped){el.textContent='Parado · '+(S.n||0)+' links para «'+G.g+'»';paintSrc();return}
  const errs=S.src?Object.entries(S.src).filter(([,v])=>v&&v.err).map(([n,v])=>n+': '+v.s):[];
- if(!S.done){el.textContent='A procurar «'+G.g+'»…'+(S.n?' '+S.n+' já encontrados':'');return}
- el.textContent=(S.n||0)+' links encontrados para «'+G.g+'»'+(errs.length?' · falhou: '+errs.join('; '):'');}
+ if(!S.done){el.textContent='A procurar «'+G.g+'»…'+(S.n?' '+S.n+' já encontrados':'');paintSrc();return}
+ el.textContent=(S.n||0)+' links encontrados para «'+G.g+'»'+(errs.length?' · falhou: '+errs.join('; '):'');paintSrc();}
 if(g){g.addEventListener('input',paintDDG);g.addEventListener('change',paintDDG)}if(g)GCX.bindGoal(g,{onApply:(w,how)=>{paintGoalLive();if(how==='enter'||how==='compose'){try{if(window.__grokCrawler&&__grokCrawler.beginFromGoal)__grokCrawler.beginFromGoal()}catch(e){}open_(true);try{list.scrollTop=0}catch(e){}}}});
 ['gc-goal','gc-goal-status','gc-found'].forEach(n=>addEventListener(n,paintGoalLive));paintGoalLive();
 addEventListener('gc-hist',()=>paintHist());addEventListener('gc-fav',()=>{last='';paint()});addEventListener('gc-opened',()=>{last='';paint()});
@@ -1953,17 +2017,34 @@ function items(){if(!GCX.hasUserGoal())return[];let F=[];try{F=JSON.parse(localS
   return{...x,demo,fav,opened,c,sc:R.sc,rel:R.rel,why:R.why,line:R.line,danger:!!R.danger,ddg:!!(GCX.isDdgItem&&GCX.isDdgItem(x)),host:GCX.hostOf(x.url),ico:demo||(GCX.isOnion&&GCX.isOnion(x.url))?'':GCX.favicon(x.url)}})
   .sort((a,b)=>(b.ddg?1:0)-(a.ddg?1:0)||b.sc-a.sc||(b.rel||0)-(a.rel||0)||(b.pontuacao||0)-(a.pontuacao||0));
  return GCX.diversify?GCX.diversify(arr,3):arr}
-let last='';function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};I.forEach(x=>cnt[x.c]++);$('gclN').textContent=I.length;
- if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c+(x.fav?'f':'')+(x.opened?'o':'')+(x.resumo||'')).join('|')+[...off].join();if(key===last)return;last=key;
- $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
- const V=I.filter(x=>!off.has(x.c));$('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=GCX.hasUserGoal()&&G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'Escreve um objetivo e toca em Procurar';
- list.innerHTML=V.slice(0,400).map(x=>{const onion=GCX.isOnion&&GCX.isOnion(x.url),ico=x.ico?`<img class="ico" src="${esc(x.ico)}" width="18" height="18" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
-  const meta=`${x.ico||x.host?ico:''}<b>${esc(x.titulo)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${esc(x.host||x.url)}${x.fonte?' · '+esc(x.fonte):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.line?`<small class="whyLine">${esc(x.line)}</small>`:''}${x.resumo?`<small class="res">${esc(String(x.resumo).slice(0,160))}</small>`:''}`;
+let last='';function hl(s,q){const e=esc(s);if(!q)return e;let out='',i=0,low=e.toLowerCase(),qq=esc(q).toLowerCase();if(!qq)return e;
+ while(i<e.length){const j=low.indexOf(qq,i);if(j<0){out+=e.slice(i);break}out+=e.slice(i,j)+'<mark>'+e.slice(j,j+qq.length)+'</mark>';i=j+qq.length}return out}
+function rowHtml(x,q){const onion=GCX.isOnion&&GCX.isOnion(x.url),ico=x.ico?`<img class="ico" src="${esc(x.ico)}" width="18" height="18" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
+  const meta=`${x.ico||x.host?ico:''}<b>${hl(x.titulo,q)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${hl(x.host||x.url,q)}${x.fonte?' · '+hl(x.fonte,q):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.line?`<small class="whyLine">${esc(x.line)}</small>`:''}${x.resumo?`<small class="res">${hl(String(x.resumo).slice(0,160),q)}</small>`:''}`;
   const body=x.demo||onion?`<span class="o" role="note">${meta}</span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${meta}</a>`;
   const fav=`<button type="button" class="gclFav" data-u="${esc(x.url)}" data-t="${esc(x.titulo||'')}" aria-pressed="${x.fav?'true':'false'}" aria-label="${x.fav?'Tirar dos favoritos':'Marcar favorito'}">${x.fav?'★':'☆'}</button>`;
   const more=`<details><summary>Abrir como…</summary>${x.demo||onion?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(t)} (outro site)</a>`).join('')}</details>`;
-  return`<li class="${x.opened?'aberto':''}${x.danger?' perigo':''}" style="--k:${K[x.c]}">${fav}<span class="sc">${x.sc}</span>${body}${more}</li>`}).join('')||'<li style="--k:#444"><span class="o" role="note"><b>'+(GCX.hasUserGoal()?'Ainda nada detetado.':'Escreve um objetivo e toca em Procurar')+'</b></span></li>';
- syncGraph(V)}
+  return`<li class="${x.opened?'aberto':''}${x.danger?' perigo':''}" data-host="${esc(x.host||'')}" style="--k:${K[x.c]}">${fav}<span class="sc">${x.sc}</span>${body}${more}</li>`}
+function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};I.forEach(x=>cnt[x.c]++);$('gclN').textContent=I.length;
+ const q=((($('gclQ')||{}).value)||'').trim(), ql=q.toLowerCase(), grp=!!(($('gclGrp')||{}).getAttribute&&$('gclGrp').getAttribute('aria-pressed')==='true');
+ const focus=window.__gclFocusHost||'';
+ if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c+(x.fav?'f':'')+(x.opened?'o':'')+(x.resumo||'')).join('|')+[...off].join()+'|'+q+'|'+focus+'|'+(grp?'g':'');if(key===last)return;last=key;
+ $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
+ let V=I.filter(x=>!off.has(x.c));
+ if(ql)V=V.filter(x=>[x.titulo,x.host,x.url,x.fonte,x.resumo].join(' ').toLowerCase().includes(ql));
+ const hosts={};I.forEach(x=>{if(x.host)hosts[x.host]=(hosts[x.host]||0)+1});
+ const doms=Object.entries(hosts).sort((a,b)=>b[1]-a[1]).slice(0,16);
+ const dbox=$('gclDom');
+ if(dbox){if(!doms.length){dbox.hidden=true;dbox.innerHTML=''}else{dbox.hidden=false;
+  dbox.innerHTML=`<button type="button" data-host="" aria-pressed="${focus?'false':'true'}">Todos</button>`+doms.map(([h,n])=>`<button type="button" data-host="${esc(h)}" aria-pressed="${focus===h?'true':'false'}">${esc(h)} ${n}</button>`).join('')}}
+ if(focus)V=V.filter(x=>x.host===focus);
+ $('gclC').textContent='· '+V.length+' de '+I.length;const G=GCX.getGoal(),S=GCX.getStatus();$('gclS').textContent=GCX.hasUserGoal()&&G?'Objetivo: «'+G.g+'» · '+(S&&S.g===G.g?S.state:'à espera'):'Escreve um objetivo e toca em Procurar';
+ if(!V.length){list.innerHTML='<li style="--k:#444"><span class="o" role="note"><b>'+(GCX.hasUserGoal()?(q||focus?'Nenhum link corresponde ao filtro.':'Ainda nada detetado.'):'Escreve um objetivo e toca em Procurar')+'</b></span></li>'}
+ else if(grp){const g={};V.slice(0,400).forEach(x=>{const h=x.host||'(sem domínio)';(g[h]=g[h]||[]).push(x)});
+  list.innerHTML=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||a.localeCompare(b,'pt')).map(h=>`<li class="gclSec" data-host="${esc(h)}">${esc(h)} · ${g[h].length}</li>`+g[h].map(x=>rowHtml(x,q)).join('')).join('')}
+ else list.innerHTML=V.slice(0,400).map(x=>rowHtml(x,q)).join('');
+ syncGraph(V);
+ try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
 /* Grafo force-directed dos links reais por domínio (código próprio, Verlet simples). Um toque = ir ao grupo, nunca abre todos. */
 const Gcv=$('gclG'),Gtx=Gcv.getContext('2d');
 let Gnodes=[],Gloop=0,Gdrag=null,Gdown=null;
@@ -1997,8 +2078,10 @@ function gxy(e){const r=Gcv.getBoundingClientRect();return{x:(e.clientX-r.left)*
 function nearest(p){let b=null,bd=28,cx=Gcv.width/2,cy=Gcv.height/2;
  if(Math.hypot(p.x-cx,p.y-cy)<24)return{id:'__obj',n:0};
  Gnodes.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<Math.max(24,16+n.n)&&d<bd){bd=d;b=n}});return b}
+function setFocusHost(h){h=String(h||'');window.__gclFocusHost=(window.__gclFocusHost===h?'':h);last='';paint(1);try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
 function goDomain(id){if(id==='__obj'){list.scrollTop=0;return}
- const li=[...list.querySelectorAll('li')].find(el=>{const a=el.querySelector('a.o,span.o small,a.o small');const t=a?a.textContent:el.textContent;return t&&t.indexOf(id)>=0});
+ if(id) setFocusHost(id);
+ const li=[...list.querySelectorAll('li[data-host]')].find(el=>el.dataset.host===id)||[...list.querySelectorAll('li')].find(el=>{const a=el.querySelector('a.o,span.o small,a.o small');const t=a?a.textContent:el.textContent;return t&&t.indexOf(id)>=0});
  if(li)try{li.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
 Gcv.addEventListener('pointerdown',e=>{e.preventDefault();Gcv.setPointerCapture(e.pointerId);const p=gxy(e);Gdown={x:p.x,y:p.y,n:nearest(p)};Gdrag=Gdown.n&&Gdown.n.id!=='__obj'?Gdown.n:null},{passive:false});
 Gcv.addEventListener('pointermove',e=>{if(!Gdrag)return;const p=gxy(e);Gdrag.x=p.x;Gdrag.y=p.y;Gdrag.vx=Gdrag.vy=0},{passive:true});
@@ -2011,6 +2094,25 @@ tab.addEventListener('click',e=>{e.preventDefault();open_(true)});
 $('gclX').addEventListener('click',e=>{e.preventDefault();open_(false)});
 bd.addEventListener('click',e=>{e.preventDefault();open_(false)});
 $('gclF').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;e.preventDefault();off.has(b.dataset.k)?off.delete(b.dataset.k):off.add(b.dataset.k);last='';paint()});
+if($('gclQ')){let qt;const run=()=>{last='';paint(1)};$('gclQ').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(run,80)});$('gclQ').addEventListener('search',run)}
+if($('gclGrp'))$('gclGrp').addEventListener('click',e=>{e.preventDefault();const b=$('gclGrp'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');last='';paint(1)});
+if($('gclDom'))$('gclDom').addEventListener('click',e=>{const b=e.target.closest('[data-host]');if(!b)return;e.preventDefault();setFocusHost(b.dataset.host||'')});
+if($('gclFocusX'))$('gclFocusX').addEventListener('click',e=>{e.preventDefault();setFocusHost('')});
+(function(){let down=null,tm=0,peeked=0;
+ list.addEventListener('pointerdown',e=>{
+  const a=e.target.closest('a.o,span.o');if(!a||e.target.closest('button,details,summary'))return;
+  const li=a.closest('li');const href=(a.getAttribute&&a.getAttribute('href'))||'';
+  down={x:e.clientX,y:e.clientY,href,li};peeked=0;clearTimeout(tm);
+  tm=setTimeout(()=>{if(!down)return;peeked=1;
+    const b=li&&li.querySelector('b');const host=li&&li.dataset.host||'';
+    const u=href||((li.querySelector('.dom')||{}).textContent||'');
+    try{if(window.GCX&&GCX.peekLink)GCX.peekLink({t:b?b.textContent:'',u:href,host})}catch(err){}
+  },520);
+ });
+ list.addEventListener('pointermove',e=>{if(!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>16){clearTimeout(tm);down=null}});
+ ['pointerup','pointercancel'].forEach(n=>list.addEventListener(n,()=>{clearTimeout(tm);down=null;if(peeked)setTimeout(()=>{peeked=0},400)}));
+ list.addEventListener('click',e=>{if(peeked){e.preventDefault();e.stopPropagation();}},true);
+})();
 /* Um link de cada vez: o <a target=_blank> nativo abre só o tocado; bloqueia lote e propagaçao para o canvas */
 let lastOpen=0;
 list.addEventListener('click',e=>{
@@ -2046,7 +2148,7 @@ dr.addEventListener('touchstart',e=>{const t=e.touches[0];dr._tx=t.clientX;dr._t
 dr.addEventListener('touchend',()=>{dr._tx=dr._ty=0},{passive:true});
 ['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>{if(!dr.hidden){paint(1);try{if(n==='gc-goal')list.scrollTop=0}catch(e){}}else paint()}));
 window.__gclGraph={get nodes(){return Gnodes},goDomain,syncGraph};
-setInterval(()=>{if(!document.hidden){paint();paintStop()}},1500);paint();paintHist();})();
+setInterval(()=>{if(!document.hidden){paint();paintStop();paintGoalLive()}},1000);paint();paintHist();})();
 </script>
 </body>
 </html>
