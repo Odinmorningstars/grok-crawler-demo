@@ -30,7 +30,7 @@ input,select{background:var(--bg);color:var(--tx);padding:0 12px;width:100%;min-
 .bl .row{align-items:flex-start}details.as{position:relative}details.as summary{list-style:none;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--bd);background:var(--sec);cursor:pointer;padding:0 14px}details.as summary::-webkit-details-marker{display:none}
 details.as .m{display:flex;flex-direction:column;gap:6px;margin-top:6px}.tag{font-size:12px;border-radius:6px;padding:2px 6px;background:var(--sec);color:var(--mu);margin-left:6px}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-</style><style id="gcnavcss">#gcnav{position:sticky;top:0;z-index:9;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;margin:-8px 0 8px;background:var(--bg,#0d1117)}#gcnav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;font:600 15px -apple-system,system-ui,sans-serif;border:1px solid var(--bd,#30363d);color:var(--tx,#e6edf3);background:var(--card,#161b22)}#gcnav a[aria-current]{background:#1f6feb;color:#fff;border-color:#1f6feb}</style></head><body><main><nav id="gcnav" aria-label="Páginas"><a href="index.html">1 Crawler</a><a href="links.html" aria-current="page">2 Links</a><a href="procura.html">3 Procura profunda</a><a href="tempo-real.html">📡 Tempo real</a></nav>
+</style><style id="gcnavcss">#gcnav{position:sticky;top:0;z-index:9;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;margin:-8px 0 8px;background:var(--bg,#0d1117)}#gcnav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;font:600 15px -apple-system,system-ui,sans-serif;border:1px solid var(--bd,#30363d);color:var(--tx,#e6edf3);background:var(--card,#161b22)}#gcnav a[aria-current]{background:#1f6feb;color:#fff;border-color:#1f6feb}</style></head><body><main><nav id="gcnav" aria-label="Páginas"><a href="index.html">1 Crawler</a><a href="links.html" aria-current="page">2 Links</a><a href="procura.html">3 Procura profunda</a><a href="mago.html">4 Mago</a><a href="tempo-real.html">📡 Tempo real</a></nav>
 <h1>🕷️ Os meus links <small style="font-size:14px;color:var(--mu);font-weight:400">· com Grok Crawler</small></h1>
 <div class="row"><button class="big" id="both">Abrir os dois (links + tempo real)</button><a class="btn sec" href="tempo-real.html" style="flex:0 1 200px">Só tempo real →</a></div>
 <p class="hint">No iPad: mantém o dedo em <a href="tempo-real.html" target="_blank" rel="noopener noreferrer">tempo-real.html</a> e escolhe "Abrir em Split View" para veres as duas páginas lado a lado. Para teres como app: Partilhar → "Adicionar ao ecrã principal".</p>
@@ -124,9 +124,9 @@ $('clr').onclick=()=>{const os=strokes,oi=img;strokes=[];img=null;draw();localSt
 $('png').onclick=()=>{const o=document.createElement('canvas');o.width=C.width;o.height=C.height;const g=o.getContext('2d');g.fillStyle='#f6f3e8';g.fillRect(0,0,o.width,o.height);g.drawImage(C,0,0);o.toBlob(b=>dl(b,'notas-'+new Date().toISOString().slice(0,10)+'.png'),'image/png')};
 const sv=localStorage.getItem(PK);if(sv){img=new Image();img.onload=draw;img.src=sv}
 let lw=0;addEventListener('resize',()=>{if(C.clientWidth!==lw){lw=C.clientWidth;size()}});lw=C.clientWidth;size();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=16').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=17').catch(()=>{});
 </script>
-<script src="gc-common.js?v=16"></script>
+<script src="gc-common.js?v=17"></script>
 <script>
 (()=>{const FK='gc_found_v1',$=id=>document.getElementById(id);let shown=new Set();
 const col=s=>s>=80?'#1a7f37':s>=60?'#0969da':s>=40?'#9a6700':'#cf222e';

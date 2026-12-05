@@ -191,17 +191,17 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v16';
+const VER='v17';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v16')return;sessionStorage.setItem('gc_sw_rel','v16')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v17')return;sessionStorage.setItem('gc_sw_rel','v17')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=16').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=17').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
