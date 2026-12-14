@@ -191,20 +191,40 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v19';
+const VER='v20';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v19')return;sessionStorage.setItem('gc_sw_rel','v19')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v20')return;sessionStorage.setItem('gc_sw_rel','v20')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=19').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=20').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
+
+
+const NK='gc_notes_v1';
+function notesAll(){try{const o=JSON.parse(localStorage.getItem(NK)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}}
+function getNote(u){const cu=canon(u);const n=cu&&notesAll()[cu];return n&&n.t?String(n.t):''}
+function setNote(u,txt){const cu=canon(u);if(!cu)return false;txt=String(txt||'').trim().slice(0,500);const o=notesAll();
+ if(txt)o[cu]={t:txt,at:Date.now()};else delete o[cu];
+ const ks=Object.keys(o);if(ks.length>300)ks.sort((a,b)=>(o[a].at||0)-(o[b].at||0)).slice(0,ks.length-300).forEach(k=>delete o[k]);
+ try{localStorage.setItem(NK,JSON.stringify(o))}catch(e){return false}emit('gc-notes');return true}
+function listNotes(){const o=notesAll();return Object.keys(o).map(u=>({u,t:o[u].t,at:o[u].at||0}))}
+/* Folha de baixo que se fecha ao deslizar para baixo pelo puxador (dedo ou Pencil). Ideia de bottom sheet; código próprio. */
+function swipeClose(handle,box,close){
+ if(!handle||!box)return;let y0=0,dy=0,id=null;
+ handle.style.touchAction='none';
+ handle.addEventListener('pointerdown',e=>{id=e.pointerId;y0=e.clientY;dy=0;try{handle.setPointerCapture(id)}catch(_){}box.style.transition='none'});
+ handle.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;dy=Math.max(0,e.clientY-y0);box.style.transform='translateY('+dy+'px)'});
+ const end=e=>{if(e.pointerId!==id)return;id=null;box.style.transition='transform .15s ease-out';
+  if(dy>90){close('swipe')}else{box.style.transform=''}dy=0};
+ handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+}
 
 function peekLink(x){
   x=x||{};const u=x.u||x.url||'';
@@ -219,17 +239,22 @@ function peekLink(x){
     const line=x.line||'';
     const res=x.resumo||x.s||'';
     const fonte=x.fonte||x.src||'';
-    w.innerHTML='<div class="gclPeekBox"><h2 id="gclPeekT">Inspecionar</h2><p class="gclPeekTitle">'+esc(title)+'</p><p class="gclPeekUrl">'+esc(host?(host+' · '+u):u)+'</p>'
+    w.innerHTML='<div class="gclPeekBox"><div class="gclGrab" aria-label="Desliza para baixo para fechar" role="separator"><i></i></div><h2 id="gclPeekT">Inspecionar</h2><p class="gclPeekTitle">'+esc(title)+'</p><p class="gclPeekUrl">'+esc(host?(host+' · '+u):u)+'</p>'
       +(fonte?'<p class="gclPeekMeta">Fonte: '+esc(fonte)+'</p>':'')
       +(line?'<p class="gclPeekWhy">'+esc(line)+'</p>':'')
       +(res?'<p class="gclPeekRes">'+esc(String(res).slice(0,220))+'</p>':'')
       +'<p class="gclPeekNote">Isto é só uma vista do endereço e da heurística. O VirusTotal não analisou este link daqui.</p>'
+      +(u?'<label class="gclPeekLb" for="gclPeekN">Nota (fica só neste aparelho)</label><textarea id="gclPeekN" rows="3" maxlength="500" placeholder="Escreve, ou rabisca com o Apple Pencil…" autocomplete="off" spellcheck="false"></textarea>':'')
       +'<div class="gclPeekBtns">'
       +(onion?'<span class="gclPeekOff">.onion — só no Tor</span>':(u?('<button type="button" class="gclPeekGo">Abrir</button>'):''))
       +(u?'<button type="button" class="gclPeekCp">Copiar endereço</button>':'')
       +(u?'<a class="gclPeekVt" href="'+esc(vt(u))+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver no VirusTotal</a>':'')
       +'<button type="button" class="gclPeekNo">Fechar</button></div></div>';
-    const close=(how)=>{try{w.remove()}catch(e){}resolve(how||'close')};
+    const ta=w.querySelector('#gclPeekN');let nt=0;
+    if(ta){ta.value=getNote(u);ta.addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(()=>setNote(u,ta.value),250)})}
+    const close=(how)=>{if(ta){clearTimeout(nt);try{if(getNote(u)!==ta.value.trim())setNote(u,ta.value)}catch(e){}}try{w.remove()}catch(e){}document.removeEventListener('keydown',esc_,true);resolve(how||'close')};
+    const esc_=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close('esc')}};document.addEventListener('keydown',esc_,true);
+    swipeClose(w.querySelector('.gclGrab'),w.querySelector('.gclPeekBox'),close);
     w.addEventListener('click',e=>{if(e.target===w)close('backdrop')});
     w.querySelector('.gclPeekNo').addEventListener('click',()=>close('close'));
     const cp=w.querySelector('.gclPeekCp');
@@ -252,13 +277,16 @@ function peekLink(x){
         +'#gclPeek .gclPeekBtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}'
         +'#gclPeek a,#gclPeek button{min-height:48px;border-radius:12px;font:600 16px inherit;display:flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #30363d;cursor:pointer;touch-action:manipulation;color:#e6edf3;background:#21262d}'
         +'#gclPeek .gclPeekGo{background:#238636;border-color:#238636;color:#fff}'
-        +'#gclPeek .gclPeekNo{background:transparent}';
+        +'#gclPeek .gclPeekNo{background:transparent}'
+        +'#gclPeek .gclGrab{display:flex;justify-content:center;align-items:center;min-height:48px;margin:-10px 0 0;cursor:grab}#gclPeek .gclGrab i{display:block;width:44px;height:5px;border-radius:3px;background:#484f58}'
+        +'#gclPeek .gclPeekLb{display:block;margin:6px 0 4px;color:#8b949e;font-size:13px}'
+        +'#gclPeek textarea{width:100%;box-sizing:border-box;min-height:84px;border-radius:12px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;padding:10px;font:16px -apple-system,system-ui,sans-serif;-webkit-user-select:text;user-select:text;resize:vertical}';
       document.head.appendChild(c);
     }
     document.body.appendChild(w);
     try{(w.querySelector('.gclPeekNo')||w).focus()}catch(e){}
   })}
-window.GCX={safety,isDanger,warnOpen,peekLink,diversify,isDdgItem,ddgSearchUrl,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
+window.GCX={safety,isDanger,warnOpen,peekLink,swipeClose,getNote,setNote,listNotes,diversify,isDdgItem,ddgSearchUrl,osirisLinks,vt,copy,strip,canon,hostOf,isOnion,favicon,fold,relevance,rank,SRC,searchAll,getGoal,getStatus,hasUserGoal,isDefaultGoal,migrateGoal,setGoal,runGoal,stopGoal,isSearching,storeFound,putStatus,bindGoal,registerSW,getHist,pushHist,getOpened,isOpened,markOpened,isFav,toggleFav,listSaved,VER};
 function offlineBar(){if(typeof document==='undefined'||document.getElementById('gcOff'))return;const b=document.createElement('div');b.id='gcOff';b.setAttribute('role','status');
  b.style.cssText='display:none;position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:#9a6700;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,system-ui,sans-serif;max-width:min(92vw,420px);text-align:center;pointer-events:none';
  b.textContent='Sem internet — a mostrar o que está guardado neste aparelho.';document.body.appendChild(b);

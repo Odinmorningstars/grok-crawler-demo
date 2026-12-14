@@ -271,6 +271,34 @@
     font:700 13px -apple-system,system-ui,sans-serif; color:#8fa0b8; letter-spacing:.04em; background:#0d1117; position:sticky; top:0; z-index:1; border-bottom:1px solid #2a3240; }
   #gclL mark { background:#ffcc22; color:#111; border-radius:2px; padding:0 1px; }
 
+  /* v20 — grafo com gestos, notas, exportar, teclado */
+  #gclGT { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 6px; flex-shrink:0; }
+  #gclGT button { min-width:48px; min-height:48px; padding:0 12px; border-radius:10px; border:1px solid #2a3240; background:#161b22; color:#e6edf3;
+    font:600 14px -apple-system,system-ui,sans-serif; touch-action:manipulation; -webkit-user-select:none; user-select:none; cursor:pointer; }
+  #gclGT button:active { background:#30363d; }
+  #gclGT button[aria-pressed=true] { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  #gclGT button[hidden] { display:none !important; }
+  #gclG.big { height:340px !important; }
+  #gclExBtn { min-width:48px; min-height:48px; border-radius:12px; border:1px solid #2a3240; background:#21262d; color:#e6edf3; font:600 14px -apple-system,system-ui,sans-serif; padding:0 10px; touch-action:manipulation; cursor:pointer; }
+  #gclL .gclNote { display:block; color:#ffd24a; font-size:13px; margin-top:4px; line-height:1.35; white-space:pre-wrap; word-break:break-word; }
+  #gclL .gclInsp { display:flex; align-items:center; min-height:48px; padding:0 12px; margin-top:6px; border-radius:10px; border:0; background:#21262d; color:#e6edf3; font:inherit; width:100%; text-align:left; touch-action:manipulation; cursor:pointer; }
+  #gclL li.kb { outline:3px solid #ffd24a; outline-offset:1px; }
+  #gclEx, #gclKb { position:fixed; inset:0; z-index:78; background:rgba(0,0,0,.5); display:flex; align-items:flex-end; justify-content:center;
+    padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom)); font:17px -apple-system,system-ui,sans-serif; }
+  #gclEx[hidden], #gclKb[hidden] { display:none !important; }
+  #gclEx .box, #gclKb .box { background:#161b22; color:#e6edf3; border:1px solid #30363d; border-radius:16px; padding:14px 16px 16px; max-width:480px; width:100%; box-shadow:0 12px 40px #0008; max-height:86vh; overflow-y:auto; }
+  #gclEx h2, #gclKb h2 { margin:0 0 8px; font-size:20px; }
+  #gclEx p, #gclKb p, #gclKb li { color:#8b949e; font-size:13px; line-height:1.45; margin:0 0 8px; }
+  #gclKb ul { margin:0 0 8px; padding:0 0 0 18px; } #gclKb kbd { background:#21262d; border:1px solid #30363d; border-radius:6px; padding:1px 6px; color:#e6edf3; font:600 13px ui-monospace,monospace; }
+  #gclEx .grab { display:flex; justify-content:center; align-items:center; min-height:48px; margin:-10px 0 0; }
+  #gclEx .grab i { display:block; width:44px; height:5px; border-radius:3px; background:#484f58; }
+  #gclEx .btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  #gclEx button, #gclKb button { min-height:48px; border-radius:12px; border:1px solid #30363d; background:#21262d; color:#e6edf3; font:600 15px -apple-system,system-ui,sans-serif; touch-action:manipulation; cursor:pointer; }
+  #gclEx button[hidden] { display:none !important; }
+  #gclEx .full, #gclKb .full { grid-column:1 / -1; }
+  #gclExSt { min-height:1.3em; color:#19d36a !important; }
+  @media (prefers-reduced-motion: reduce) { #gclEx *, #gclKb * { transition:none !important; } }
+
 </style>
 </head>
 <body class="landscape th-noite">
@@ -1057,7 +1085,7 @@
   const penActive = () => P.down && P.type === 'pen' || performance.now() - penSeenT < 1200;
   const touches = new Map();                                 // dedos no palco (para pinça / toque a dois)
   let pinch = null, twoTap = null;
-  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav,#gclPeek,#gclFocusBanner'));
+  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav,#gclPeek,#gclFocusBanner,#gclEx,#gclKb'));
 
   function setRBase(v, show){
     const old = S.Rbase; S.Rbase = clamp(Math.round(v), R_MIN, R_MAX);
@@ -1207,7 +1235,7 @@
 
   // bloquear gestos do iOS (zoom, duplo toque, lupa, menu de toque longo) fora do painel
   ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive:false }));
-  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,#gclQ,#gclDom,#goalSrc,#gclPeek,#gclFocusBanner,input,textarea'))) e.preventDefault(); }, { passive:false });
+  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,#gclQ,#gclDom,#goalSrc,#gclPeek,#gclFocusBanner,#gclEx,#gclKb,input,textarea'))) e.preventDefault(); }, { passive:false });
   document.addEventListener('touchstart', e => { if (e.touches.length > 1 && !isUI(e.target)) e.preventDefault(); }, { passive:false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => { const now = performance.now();
@@ -1722,7 +1750,7 @@
     if (portrait) document.body.classList.toggle('sheet-open', !$('panel').classList.contains('closed')); else onResize(true);
     miniDirty = true; });
   addEventListener('keydown', e => {
-    if (e.target && e.target.id === 'goal') return;
+    if (e.target && (e.target.id === 'goal' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable || (e.target.closest && e.target.closest('#gclDr,#gclPeek,#gclEx,#gclKb')))) return;
     if (!$('intro').hidden) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showIntro(false); } return; }
     if (e.key === ' ' || e.code === 'Space') {
       e.preventDefault(); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
@@ -1848,18 +1876,22 @@
 <aside id="gclDr" aria-label="Links detetados" hidden>
 <header class="gclH">
   <b>🔗 Links detetados <span id="gclC"></span></b>
+  <button id="gclExBtn" type="button" aria-haspopup="dialog" aria-label="Exportar ou partilhar a lista">⤓ Exportar</button>
   <button id="gclX" type="button" aria-label="Fechar barra de links">✕</button>
 </header>
 <div id="gclTools"><input id="gclQ" type="search" inputmode="search" enterkeyhint="search" placeholder="Filtrar título, domínio ou fonte…" aria-label="Filtrar links" autocomplete="off" spellcheck="false"><button type="button" id="gclGrp" aria-pressed="false" title="Agrupar por domínio">Por domínio</button></div>
 <div id="gclDom" hidden role="listbox" aria-label="Filtrar por domínio"></div>
 <div id="gclF" role="group" aria-label="Filtrar por cor"></div>
-<p class="gclHint">Ordem: melhor → pior (heurística). Toca para abrir um link; mantém o dedo (toque longo) para inspecionar sem abrir. Filtra por texto ou domínio — o ecrã esbate os outros. Os links do site simulado não existem na internet.</p>
+<p class="gclHint">Ordem: melhor → pior (heurística). Toca para abrir um link; mantém o dedo (toque longo) para inspecionar e escrever uma nota sem abrir. Com teclado: <kbd>/</kbd> filtra, ↑↓ escolhem, Enter abre, <kbd>?</kbd> ajuda. Filtra por texto ou domínio — o ecrã esbate os outros. Os links do site simulado não existem na internet.</p>
 <div id="gclS"></div>
 <p class="gclHint" id="gclSafe">A cor (vermelho a dourado) é uma heurística com base no endereço (HTTPS, domínio, etc.), não é uma análise de segurança nem do VirusTotal.</p>
 <canvas id="gclG" width="360" height="168" aria-label="Grafo dos domínios dos links reais"></canvas>
-<p class="gclHint" id="gclGH">Grafo por domínio · toca num nó para ir a esses links (não os abre todos).</p>
+<div id="gclGT" role="group" aria-label="Controlos do grafo"><button type="button" data-gz="in" aria-label="Aproximar">＋</button><button type="button" data-gz="out" aria-label="Afastar">－</button><button type="button" data-gz="fit">Ajustar</button><button type="button" data-gz="big" aria-pressed="false">Ampliar</button><button type="button" data-gz="unpin" hidden>Soltar fixos</button></div>
+<p class="gclHint" id="gclGH">Grafo por domínio · toca num nó para focar esses links (não os abre todos) · pinça para zoom · arrasta o fundo para mover · arrasta um nó para o fixar.</p>
 <ol id="gclL"></ol>
 </aside>
+<div id="gclEx" hidden role="dialog" aria-modal="true" aria-labelledby="gclExT"><div class="box"><div class="grab" id="gclExGrab" role="separator" aria-label="Desliza para baixo para fechar"><i></i></div><h2 id="gclExT">Exportar / partilhar</h2><p id="gclExInfo"></p><div class="btns"><button type="button" data-ex="share" class="full" hidden>Partilhar…</button><button type="button" data-ex="md">Copiar Markdown</button><button type="button" data-ex="json">Copiar JSON</button><button type="button" data-ex="dmd">Descarregar .md</button><button type="button" data-ex="djson">Descarregar .json</button><button type="button" data-ex="png" class="full">Imagem do grafo (PNG)</button></div><p id="gclExSt" role="status" aria-live="polite"></p><p>Só links reais do objetivo atual (sem simulados nem .onion). A cor é uma heurística pelo endereço; não é uma análise de segurança nem do VirusTotal. Tudo fica neste aparelho: nada é enviado para servidores nossos.</p><button type="button" data-ex="close" class="full" style="width:100%">Fechar</button></div></div>
+<div id="gclKb" hidden role="dialog" aria-modal="true" aria-labelledby="gclKbT"><div class="box"><h2 id="gclKbT">Atalhos de teclado</h2><ul><li><kbd>/</kbd> abre a barra e foca o filtro</li><li><kbd>↓</kbd> <kbd>↑</kbd> escolhem um link da lista</li><li><kbd>Enter</kbd> abre só o link escolhido (vermelho pede confirmação)</li><li><kbd>I</kbd> inspeciona e escreve nota</li><li><kbd>G</kbd> ajusta o grafo · <kbd>D</kbd> agrupa por domínio · <kbd>E</kbd> exporta</li><li><kbd>Esc</kbd> fecha a camada de cima</li></ul><button type="button" id="gclKbX" class="full" style="width:100%">Fechar</button></div></div>
 <style>
 /* Barra de links — iPad (dedo + Apple Pencil): alvos ≥44px, scroll isolado, sem swipe-back */
 #gclTab{
@@ -1971,7 +2003,7 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js?v=19"></script>
+<script src="gc-common.js?v=20"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
 function paintStop(){const b=$('goalStop');if(!b)return;const searching=GCX.isSearching&&GCX.isSearching();
@@ -2014,24 +2046,24 @@ function items(){if(!GCX.hasUserGoal())return[];let F=[];try{F=JSON.parse(localS
   if(demo)return false;
   return !x.objetivo||String(x.objetivo).toLowerCase()===gg}).map(x=>{const demo=/simulado/.test(x.origem||''),fav=GCX.isFav&&GCX.isFav(x.url),opened=GCX.isOpened&&GCX.isOpened(x.url);
   const R=GCX.rank(q,x.url,{t:x.titulo,s:x.resumo,demo,fav});const c=R.c&&K[R.c]?R.c:(MAP[x.classe]||'verde');
-  return{...x,demo,fav,opened,c,sc:R.sc,rel:R.rel,why:R.why,line:R.line,danger:!!R.danger,ddg:!!(GCX.isDdgItem&&GCX.isDdgItem(x)),host:GCX.hostOf(x.url),ico:demo||(GCX.isOnion&&GCX.isOnion(x.url))?'':GCX.favicon(x.url)}})
+  const note=GCX.getNote?GCX.getNote(x.url):'';return{...x,demo,fav,opened,note,c,sc:R.sc,rel:R.rel,why:R.why,line:R.line,danger:!!R.danger,ddg:!!(GCX.isDdgItem&&GCX.isDdgItem(x)),host:GCX.hostOf(x.url),ico:demo||(GCX.isOnion&&GCX.isOnion(x.url))?'':GCX.favicon(x.url)}})
   .sort((a,b)=>(b.ddg?1:0)-(a.ddg?1:0)||b.sc-a.sc||(b.rel||0)-(a.rel||0)||(b.pontuacao||0)-(a.pontuacao||0));
  return GCX.diversify?GCX.diversify(arr,3):arr}
-let last='';function hl(s,q){const e=esc(s);if(!q)return e;let out='',i=0,low=e.toLowerCase(),qq=esc(q).toLowerCase();if(!qq)return e;
+let last='',Vlast=[],kbi=-1,kbUrl='';function hl(s,q){const e=esc(s);if(!q)return e;let out='',i=0,low=e.toLowerCase(),qq=esc(q).toLowerCase();if(!qq)return e;
  while(i<e.length){const j=low.indexOf(qq,i);if(j<0){out+=e.slice(i);break}out+=e.slice(i,j)+'<mark>'+e.slice(j,j+qq.length)+'</mark>';i=j+qq.length}return out}
 function rowHtml(x,q){const onion=GCX.isOnion&&GCX.isOnion(x.url),ico=x.ico?`<img class="ico" src="${esc(x.ico)}" width="18" height="18" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
-  const meta=`${x.ico||x.host?ico:''}<b>${hl(x.titulo,q)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${hl(x.host||x.url,q)}${x.fonte?' · '+hl(x.fonte,q):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.line?`<small class="whyLine">${esc(x.line)}</small>`:''}${x.resumo?`<small class="res">${hl(String(x.resumo).slice(0,160),q)}</small>`:''}`;
+  const meta=`${x.ico||x.host?ico:''}<b>${hl(x.titulo,q)}</b>${x.opened?' <span class="mark">· aberto</span>':''}<small class="dom">${hl(x.host||x.url,q)}${x.fonte?' · '+hl(x.fonte,q):''}${x.demo?' · site simulado, não abre':onion?' · .onion, não abre aqui':''}</small>${x.line?`<small class="whyLine">${esc(x.line)}</small>`:''}${x.resumo?`<small class="res">${hl(String(x.resumo).slice(0,160),q)}</small>`:''}${x.note?`<small class="gclNote">📝 ${hl(x.note,q)}</small>`:''}`;
   const body=x.demo||onion?`<span class="o" role="note">${meta}</span>`:`<a class="o" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${meta}</a>`;
   const fav=`<button type="button" class="gclFav" data-u="${esc(x.url)}" data-t="${esc(x.titulo||'')}" aria-pressed="${x.fav?'true':'false'}" aria-label="${x.fav?'Tirar dos favoritos':'Marcar favorito'}">${x.fav?'★':'☆'}</button>`;
-  const more=`<details><summary>Abrir como…</summary>${x.demo||onion?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(t)} (outro site)</a>`).join('')}</details>`;
+  const more=`<details><summary>Abrir como…</summary><button type="button" class="gclInsp" data-u="${esc(x.url)}" data-t="${esc(x.titulo||'')}" data-h="${esc(x.host||'')}">📝 Inspecionar / nota</button>${x.demo||onion?'':`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Novo separador</a>`}<a href="${esc(GCX.vt(x.url))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Verificar no VirusTotal</a>${GCX.osirisLinks().map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(t)} (outro site)</a>`).join('')}</details>`;
   return`<li class="${x.opened?'aberto':''}${x.danger?' perigo':''}" data-host="${esc(x.host||'')}" style="--k:${K[x.c]}">${fav}<span class="sc">${x.sc}</span>${body}${more}</li>`}
 function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};I.forEach(x=>cnt[x.c]++);$('gclN').textContent=I.length;
  const q=((($('gclQ')||{}).value)||'').trim(), ql=q.toLowerCase(), grp=!!(($('gclGrp')||{}).getAttribute&&$('gclGrp').getAttribute('aria-pressed')==='true');
  const focus=window.__gclFocusHost||'';
- if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c+(x.fav?'f':'')+(x.opened?'o':'')+(x.resumo||'')).join('|')+[...off].join()+'|'+q+'|'+focus+'|'+(grp?'g':'');if(key===last)return;last=key;
+ if(dr.hidden&&!force)return;const key=I.map(x=>x.url+x.sc+x.c+(x.fav?'f':'')+(x.opened?'o':'')+(x.resumo||'')+(x.note||'')).join('|')+[...off].join()+'|'+q+'|'+focus+'|'+(grp?'g':'');if(key===last)return;last=key;
  $('gclF').innerHTML=Object.keys(K).map(k=>`<button type="button" data-k="${k}" aria-pressed="${!off.has(k)}" style="--k:${K[k]}">● ${NM[k]} ${cnt[k]}</button>`).join('');
  let V=I.filter(x=>!off.has(x.c));
- if(ql)V=V.filter(x=>[x.titulo,x.host,x.url,x.fonte,x.resumo].join(' ').toLowerCase().includes(ql));
+ if(ql)V=V.filter(x=>[x.titulo,x.host,x.url,x.fonte,x.resumo,x.note].join(' ').toLowerCase().includes(ql));
  const hosts={};I.forEach(x=>{if(x.host)hosts[x.host]=(hosts[x.host]||0)+1});
  const doms=Object.entries(hosts).sort((a,b)=>b[1]-a[1]).slice(0,16);
  const dbox=$('gclDom');
@@ -2043,51 +2075,98 @@ function paint(force){const I=items(),cnt={vermelho:0,azul:0,verde:0,dourado:0};
  else if(grp){const g={};V.slice(0,400).forEach(x=>{const h=x.host||'(sem domínio)';(g[h]=g[h]||[]).push(x)});
   list.innerHTML=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||a.localeCompare(b,'pt')).map(h=>`<li class="gclSec" data-host="${esc(h)}">${esc(h)} · ${g[h].length}</li>`+g[h].map(x=>rowHtml(x,q)).join('')).join('')}
  else list.innerHTML=V.slice(0,400).map(x=>rowHtml(x,q)).join('');
- syncGraph(V);
+ Vlast=V;kbi=-1;if(kbUrl){const L=[...list.querySelectorAll('li:not(.gclSec)')].filter(li=>li.querySelector('a.o,span.o'));const j=L.findIndex(li=>{const a=li.querySelector('a.o');return a&&a.getAttribute('href')===kbUrl});if(j>=0){kbi=j;L[j].classList.add('kb')}}syncGraph(V);
  try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
 /* Grafo force-directed dos links reais por domínio (código próprio, Verlet simples). Um toque = ir ao grupo, nunca abre todos. */
 const Gcv=$('gclG'),Gtx=Gcv.getContext('2d');
-let Gnodes=[],Gloop=0,Gdrag=null,Gdown=null;
+let Gnodes=[],Gloop=0,Gdrag=null,Gdown=null,Gcalm=0,Gframes=0,Gwake=0,Galpha=0,Glt=0,Glast=[],Gpinch=null,Gpan=null,Gfit=true;
+const Gv={k:1,tx:0,ty:0},Gpin=new Set(),Gptr=new Map(),Grm=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):null;
+const GFONT='-apple-system,system-ui,sans-serif',gcl=(v,a,b)=>Math.min(b,Math.max(a,v));
 function hostOf(u){try{return new URL(u).hostname.replace(/^www\./i,'')}catch(e){return ''}}
-function syncGraph(V){const real=(V||[]).filter(x=>!x.demo),m=new Map();
+function wakeGraph(h){Galpha=Math.max(Galpha,h||0);Gcalm=0;if(!Gloop)Glt=0;Gwake=Gframes;if(!dr.hidden&&!Gloop)Gloop=requestAnimationFrame(tickGraph)}
+function syncGraph(V){Glast=V||[];const real=(V||[]).filter(x=>!x.demo),m=new Map();
  real.forEach(x=>{const h=hostOf(x.url);if(!h)return;const o=m.get(h)||{id:h,n:0,c:x.c,sc:0};o.n++;o.sc+=x.sc;m.set(h,o)});
- const cssW=Gcv.clientWidth||320;if(Gcv.width!==cssW)Gcv.width=cssW;
+ const cssW=Gcv.clientWidth||320,cssH=Gcv.clientHeight||168;if(Gcv.width!==cssW)Gcv.width=cssW;if(Gcv.height!==cssH)Gcv.height=cssH;
  const W=Gcv.width,H=Gcv.height,old=new Map(Gnodes.map(n=>[n.id,n]));
  const arr=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,24);
  Gnodes=arr.map((o,i)=>{const p=old.get(o.id),ang=-Math.PI/2+i/Math.max(arr.length,1)*Math.PI*2;
-  return{id:o.id,n:o.n,c:K[o.c]||'#8fa0b8',x:p?p.x:W/2+Math.cos(ang)*80,y:p?p.y:H/2+Math.sin(ang)*52,vx:p?p.vx:0,vy:p?p.vy:0}});
- const gh=$('gclGH');if(gh)gh.textContent=arr.length?('Grafo: '+arr.length+' domínios · toca num nó para ir a esses links (não os abre todos).'):'Grafo por domínio · aparece quando há links reais.';
- if(!dr.hidden&&!Gloop)Gloop=requestAnimationFrame(tickGraph)}
-function tickGraph(){if(dr.hidden){Gloop=0;return}const W=Gcv.width,H=Gcv.height,cx=W/2,cy=H/2,N=Gnodes,rest=Math.min(W,H)*0.32;
+  return{id:o.id,n:o.n,c:K[o.c]||'#8fa0b8',x:p?p.x:W/2+Math.cos(ang)*Math.min(80,W*.3),y:p?p.y:H/2+Math.sin(ang)*Math.min(52,H*.3),vx:p?p.vx:0,vy:p?p.vy:0,pin:Gpin.has(o.id)}});
+ [...Gpin].forEach(id=>{if(!Gnodes.some(n=>n.id===id))Gpin.delete(id)});
+ const gh=$('gclGH');if(gh)gh.textContent=arr.length?('Grafo: '+arr.length+' domínios · toca num nó para focar esses links (não os abre todos) · pinça para zoom · arrasta o fundo para mover · arrasta um nó para o fixar.'):'Grafo por domínio · aparece quando há links reais.';
+ if(Grm&&Grm.matches)settleGraph();
+ if(Gfit)fitGraph(true);paintGT();wakeGraph(Grm&&Grm.matches?0:1)}
+function stepGraph(al){al=al==null?1:al;const W=Gcv.width,H=Gcv.height,cx=W/2,cy=H/2,N=Gnodes,rest=Math.min(W,H)*0.32;let E=0;
  for(let i=0;i<N.length;i++){const a=N[i],dx=a.x-cx,dy=a.y-cy,d=Math.hypot(dx,dy)||1;
-  a.vx+=(cx+dx/d*rest-a.x)*0.012;a.vy+=(cy+dy/d*rest-a.y)*0.012;
+  a.vx+=(cx+dx/d*rest-a.x)*0.012*al;a.vy+=(cy+dy/d*rest-a.y)*0.012*al;
   for(let j=i+1;j<N.length;j++){const b=N[j],ex=b.x-a.x,ey=b.y-a.y,ed=Math.hypot(ex,ey)||1,min=30+Math.sqrt(a.n*b.n)*2;
-   if(ed<min){const f=(min-ed)*0.05;a.vx-=ex/ed*f;a.vy-=ey/ed*f;b.vx+=ex/ed*f;b.vy+=ey/ed*f}}
-  if(Gdrag!==a){a.vx*=0.86;a.vy*=0.86;a.x=Math.min(W-18,Math.max(18,a.x+a.vx));a.y=Math.min(H-18,Math.max(18,a.y+a.vy))}}
- Gtx.clearRect(0,0,W,H);Gtx.strokeStyle='#2a3240';Gtx.lineWidth=1;
+   if(ed<min){const f=(min-ed)*0.05*al;a.vx-=ex/ed*f;a.vy-=ey/ed*f;b.vx+=ex/ed*f;b.vy+=ey/ed*f}}
+  if(Gdrag!==a&&!a.pin){a.vx*=0.86;a.vy*=0.86;E+=Math.abs(a.vx)+Math.abs(a.vy);a.x=gcl(a.x+a.vx,18,W-18);a.y=gcl(a.y+a.vy,18,H-18)}else{a.vx=a.vy=0}}
+ return E}
+function settleGraph(){let al=1;for(let i=0;i<320;i++){stepGraph(al);al*=0.985}Galpha=0;Gnodes.forEach(n=>{n.vx=n.vy=0})}
+function drawGraph(){const W=Gcv.width,H=Gcv.height,cx=W/2,cy=H/2,N=Gnodes,k=Gv.k,foc=window.__gclFocusHost||'';
+ Gtx.setTransform(1,0,0,1,0,0);Gtx.clearRect(0,0,W,H);Gtx.setTransform(k,0,0,k,Gv.tx,Gv.ty);
+ Gtx.strokeStyle='#2a3240';Gtx.lineWidth=1/k;
  N.forEach(n=>{Gtx.beginPath();Gtx.moveTo(cx,cy);Gtx.lineTo(n.x,n.y);Gtx.stroke()});
  Gtx.fillStyle='#ffd24a';Gtx.beginPath();Gtx.arc(cx,cy,11,0,Math.PI*2);Gtx.fill();
- Gtx.fillStyle='#0d1117';Gtx.font='9px -apple-system,system-ui,sans-serif';Gtx.textAlign='center';Gtx.textBaseline='middle';Gtx.fillText('obj',cx,cy);
- N.forEach(n=>{const r=Math.max(16,Math.min(22,10+n.n*0.6));
-  Gtx.fillStyle=n.c;Gtx.beginPath();Gtx.arc(n.x,n.y,r,0,Math.PI*2);Gtx.fill();
-  Gtx.fillStyle='#0d1117';Gtx.font='11px -apple-system,system-ui,sans-serif';Gtx.fillText(String(n.n),n.x,n.y);
-  Gtx.fillStyle='#e6edf3';Gtx.font='10px -apple-system,system-ui,sans-serif';
-  const lab=n.id.replace(/^(pt\.)/,'').slice(0,18);Gtx.fillText(lab,n.x,n.y+r+9)});
+ Gtx.fillStyle='#0d1117';Gtx.font=(9/k)+'px '+GFONT;Gtx.textAlign='center';Gtx.textBaseline='middle';Gtx.fillText('obj',cx,cy);
+ const rr=n=>Math.max(16,Math.min(22,10+n.n*0.6));
+ N.forEach(n=>{const r=rr(n);Gtx.fillStyle=n.c;Gtx.beginPath();Gtx.arc(n.x,n.y,r,0,Math.PI*2);Gtx.fill();
+  if(n.pin||n.id===foc){Gtx.save();Gtx.lineWidth=2.5/k;Gtx.strokeStyle=n.id===foc?'#ffd24a':'#ffffff';if(n.pin&&n.id!==foc)Gtx.setLineDash([4/k,3/k]);Gtx.beginPath();Gtx.arc(n.x,n.y,r+4,0,Math.PI*2);Gtx.stroke();Gtx.restore()}
+  Gtx.fillStyle='#0d1117';Gtx.font=(11/k)+'px '+GFONT;Gtx.fillText(String(n.n),n.x,n.y)});
+ /* etiquetas por prioridade (foco, fixos, mais ligados) sem se sobreporem, em píxeis de ecrã */
+ const placed=[],order=N.slice().sort((a,b)=>((b.id===foc)-(a.id===foc))||((b.pin?1:0)-(a.pin?1:0))||b.n-a.n);Gv.labels=0;
+ Gtx.save();Gtx.setTransform(1,0,0,1,0,0);Gtx.font='10px '+GFONT;Gtx.textAlign='center';Gtx.textBaseline='middle';
+ order.forEach(n=>{const lab=n.id.replace(/^(pt\.)/,'').slice(0,18),w=Gtx.measureText(lab).width+6,sx=n.x*k+Gv.tx,sy=(n.y+rr(n)+9)*k+Gv.ty,R={x:sx-w/2,y:sy-7,w,h:14};
+  if(R.x<0||R.x+R.w>W||R.y<0||R.y+R.h>H)return;
+  if(placed.some(q=>R.x<q.x+q.w&&R.x+R.w>q.x&&R.y<q.y+q.h&&R.y+R.h>q.y))return;
+  placed.push(R);Gv.labels++;Gtx.fillStyle='#e6edf3';Gtx.fillText(lab,sx,sy)});
+ Gv.rects=placed;Gtx.restore()}
+function tickGraph(){if(dr.hidden){Gloop=0;return}
+ const now=performance.now(),gdt=Math.min(120,Math.max(8,now-(Glt||now-16.7)));Glt=now;
+ if(Galpha>0.02&&!(Grm&&Grm.matches)){stepGraph(Galpha);Galpha*=Math.pow(0.985,gdt/16.7)}else if(Galpha>0){Galpha=0;Gnodes.forEach(n=>{n.vx=n.vy=0})}   /* arrefece como um d3-force */
+ drawGraph();Gframes++;
+ if(Galpha<=0.02&&!Gdown&&!Gptr.size)Gcalm++;else Gcalm=0;
+ if(Gcalm>3||Gframes-Gwake>1200){Gloop=0;return}   /* assenta e pára: poupa bateria no iPad */
  Gloop=requestAnimationFrame(tickGraph)}
+function paintGT(){const u=$('gclGT');if(!u)return;const b=u.querySelector('[data-gz=unpin]');if(b){b.hidden=!Gpin.size;b.textContent='Soltar fixos ('+Gpin.size+')'}}
+function fitGraph(auto){const N=Gnodes,W=Gcv.width,H=Gcv.height;if(!auto)Gfit=true;
+ if(!N.length){Gv.k=1;Gv.tx=Gv.ty=0;return}
+ let x0=W/2-14,x1=W/2+14,y0=H/2-14,y1=H/2+14;N.forEach(n=>{const r=Math.max(16,Math.min(22,10+n.n*0.6))+16;x0=Math.min(x0,n.x-r);x1=Math.max(x1,n.x+r);y0=Math.min(y0,n.y-r);y1=Math.max(y1,n.y+r)});
+ const k=gcl(Math.min(W/(x1-x0),H/(y1-y0)),.5,auto?1.4:3);Gv.k=k;Gv.tx=W/2-(x0+x1)/2*k;Gv.ty=H/2-(y0+y1)/2*k;if(!auto)wakeGraph()}
 function gxy(e){const r=Gcv.getBoundingClientRect();return{x:(e.clientX-r.left)*(Gcv.width/r.width),y:(e.clientY-r.top)*(Gcv.height/r.height)}}
-function nearest(p){let b=null,bd=28,cx=Gcv.width/2,cy=Gcv.height/2;
+const g2w=p=>({x:(p.x-Gv.tx)/Gv.k,y:(p.y-Gv.ty)/Gv.k});
+function nearest(p){let b=null,bd=1e9;const cx=Gcv.width/2*Gv.k+Gv.tx,cy=Gcv.height/2*Gv.k+Gv.ty;
  if(Math.hypot(p.x-cx,p.y-cy)<24)return{id:'__obj',n:0};
- Gnodes.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<Math.max(24,16+n.n)&&d<bd){bd=d;b=n}});return b}
-function setFocusHost(h){h=String(h||'');window.__gclFocusHost=(window.__gclFocusHost===h?'':h);last='';paint(1);try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
+ Gnodes.forEach(n=>{const r=Math.max(16,Math.min(22,10+n.n*0.6)),d=Math.hypot(n.x*Gv.k+Gv.tx-p.x,n.y*Gv.k+Gv.ty-p.y);if(d<Math.max(24,r*Gv.k+6)&&d<bd){bd=d;b=n}});return b}
+function zoomAt(f,p){p=p||{x:Gcv.width/2,y:Gcv.height/2};const w=g2w(p),k=gcl(Gv.k*f,.5,4);Gv.k=k;Gv.tx=p.x-w.x*k;Gv.ty=p.y-w.y*k;Gfit=false;wakeGraph()}
+function setFocusHost(h){h=String(h||'');window.__gclFocusHost=(window.__gclFocusHost===h?'':h);last='';paint(1);wakeGraph();try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
 function goDomain(id){if(id==='__obj'){list.scrollTop=0;return}
  if(id) setFocusHost(id);
  const li=[...list.querySelectorAll('li[data-host]')].find(el=>el.dataset.host===id)||[...list.querySelectorAll('li')].find(el=>{const a=el.querySelector('a.o,span.o small,a.o small');const t=a?a.textContent:el.textContent;return t&&t.indexOf(id)>=0});
  if(li)try{li.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
-Gcv.addEventListener('pointerdown',e=>{e.preventDefault();Gcv.setPointerCapture(e.pointerId);const p=gxy(e);Gdown={x:p.x,y:p.y,n:nearest(p)};Gdrag=Gdown.n&&Gdown.n.id!=='__obj'?Gdown.n:null},{passive:false});
-Gcv.addEventListener('pointermove',e=>{if(!Gdrag)return;const p=gxy(e);Gdrag.x=p.x;Gdrag.y=p.y;Gdrag.vx=Gdrag.vy=0},{passive:true});
-Gcv.addEventListener('pointerup',e=>{const p=gxy(e),n=Gdown&&Gdown.n;const tap=Gdown&&Math.hypot(p.x-Gdown.x,p.y-Gdown.y)<10;Gdrag=Gdown=null;if(tap&&n)goDomain(n.id)},{passive:true});
-Gcv.addEventListener('pointercancel',()=>{Gdrag=Gdown=null},{passive:true});
-function open_(o){dr.hidden=!o;tab.hidden=o;bd.hidden=!o;tab.setAttribute('aria-expanded',o?'true':'false');bd.setAttribute('aria-hidden',o?'false':'true');if(o){last='';paint(1);try{list.scrollTop=0}catch(e){}if(!Gloop)Gloop=requestAnimationFrame(tickGraph);if(window.__grokCrawler&&__grokCrawler.showIntro)try{__grokCrawler.showIntro(false)}catch(e){}}else{Gloop=0}
+function pinchStart(){const [a,b]=[...Gptr.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},w=g2w(mid);Gpinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,k0:Gv.k,w};Gdown=null;Gdrag=null;Gpan=null;Gfit=false}
+Gcv.addEventListener('pointerdown',e=>{e.preventDefault();try{Gcv.setPointerCapture(e.pointerId)}catch(_){}
+ const p=gxy(e);Gptr.set(e.pointerId,p);
+ if(Gptr.size>=2){pinchStart();wakeGraph();return}
+ const n=nearest(p);Gdown={x:p.x,y:p.y,n,t:Date.now(),moved:0};Gdrag=n&&n.id!=='__obj'?n:null;Gpan=Gdrag?null:{x:p.x,y:p.y,tx:Gv.tx,ty:Gv.ty};wakeGraph()},{passive:false});
+Gcv.addEventListener('pointermove',e=>{if(!Gptr.has(e.pointerId))return;const p=gxy(e);Gptr.set(e.pointerId,p);
+ if(Gpinch&&Gptr.size>=2){const [a,b]=[...Gptr.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},k=gcl(Gpinch.k0*(Math.hypot(a.x-b.x,a.y-b.y)||1)/Gpinch.d0,.5,4);Gv.k=k;Gv.tx=mid.x-Gpinch.w.x*k;Gv.ty=mid.y-Gpinch.w.y*k;wakeGraph();return}
+ if(!Gdown)return;Gdown.moved=Math.max(Gdown.moved,Math.hypot(p.x-Gdown.x,p.y-Gdown.y));
+ if(Gdrag){const w=g2w(p);Gdrag.x=gcl(w.x,18,Gcv.width-18);Gdrag.y=gcl(w.y,18,Gcv.height-18);Gdrag.vx=Gdrag.vy=0;
+  if(Gdown.moved>8&&!Gdrag.pin){Gdrag.pin=true;Gpin.add(Gdrag.id);paintGT()}wakeGraph(0.3);return}
+ else if(Gpan&&Gdown.moved>4){Gv.tx=Gpan.tx+(p.x-Gpan.x);Gv.ty=Gpan.ty+(p.y-Gpan.y);Gfit=false}
+ wakeGraph()},{passive:true});
+Gcv.addEventListener('pointerup',e=>{const had=Gptr.has(e.pointerId),p=gxy(e);Gptr.delete(e.pointerId);
+ if(Gpinch){if(Gptr.size<2)Gpinch=null;Gdown=null;Gdrag=null;Gpan=null;return}
+ const d=Gdown;Gdrag=Gdown=Gpan=null;
+ if(had&&d&&d.moved<10&&Date.now()-d.t<700&&d.n)goDomain(d.n.id);wakeGraph()},{passive:true});
+Gcv.addEventListener('pointercancel',e=>{Gptr.delete(e.pointerId);if(Gptr.size<2)Gpinch=null;Gdrag=Gdown=Gpan=null},{passive:true});
+Gcv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0025)),gxy(e))},{passive:false});
+$('gclGT').addEventListener('click',e=>{const b=e.target.closest('[data-gz]');if(!b)return;e.preventDefault();const z=b.dataset.gz;
+ if(z==='in')zoomAt(1.4);else if(z==='out')zoomAt(1/1.4);else if(z==='fit'){fitGraph()}
+ else if(z==='big'){const on=!Gcv.classList.contains('big');Gcv.classList.toggle('big',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'Reduzir':'Ampliar';syncGraph(Glast);fitGraph()}
+ else if(z==='unpin'){Gpin.clear();Gnodes.forEach(n=>n.pin=false);paintGT();wakeGraph()}});
+function open_(o){dr.hidden=!o;tab.hidden=o;bd.hidden=!o;tab.setAttribute('aria-expanded',o?'true':'false');bd.setAttribute('aria-hidden',o?'false':'true');if(o){last='';paint(1);try{list.scrollTop=0}catch(e){}wakeGraph();if(window.__grokCrawler&&__grokCrawler.showIntro)try{__grokCrawler.showIntro(false)}catch(e){}}else{Gloop=0}
  try{if(window.__grokCrawler&&__grokCrawler.relayout)__grokCrawler.relayout()}catch(e){}}
 /* Abrir/fechar e filtros: dedo ou Pencil — só tap/click (a barra não desenha) */
 tab.addEventListener('click',e=>{e.preventDefault();open_(true)});
@@ -2129,12 +2208,84 @@ list.addEventListener('click',e=>{
     if(GCX.isDanger&&GCX.isDanger(a.href)){e.preventDefault();try{GCX.warnOpen(a.href)}catch(err){}const tit=(a.querySelector('b')||{}).textContent||a.textContent;try{if(window.__grokCrawler&&__grokCrawler.seekTo)__grokCrawler.seekTo(tit,a.href)}catch(err){}return}
     if(GCX.markOpened)GCX.markOpened(a.href);const tit=(a.querySelector('b')||{}).textContent||a.textContent;try{if(window.__grokCrawler&&__grokCrawler.seekTo)__grokCrawler.seekTo(tit,a.href)}catch(err){}}
 },{capture:true});
+
+/* v20: botão «Inspecionar / nota» dentro de «Abrir como…» (sem depender do toque longo) */
+list.addEventListener('click',e=>{const b=e.target.closest('button.gclInsp');if(!b||!list.contains(b))return;e.preventDefault();e.stopPropagation();
+ try{GCX.peekLink({t:b.dataset.t,u:b.dataset.u,host:b.dataset.h})}catch(err){}},true);
+addEventListener('gc-notes',()=>{last='';paint(1)});
+/* v20: exportar / partilhar a lista visível */
+const ex=$('gclEx'),exSt=$('gclExSt');
+function expItems(){return(Vlast||[]).filter(x=>!x.demo&&x.url&&!(GCX.isOnion&&GCX.isOnion(x.url)))}
+function expData(){const G=GCX.getGoal(),I=expItems(),d=new Date();
+ return{objetivo:G&&G.g||'',exportado:d.toISOString(),aviso:'A cor é uma heurística pelo endereço; não é uma análise de segurança nem do VirusTotal.',
+  links:I.map(x=>({titulo:x.titulo||'',url:x.url,dominio:x.host||'',fonte:x.fonte||'',cor:NM[x.c]||'',pontuacao:x.sc,resumo:x.resumo?String(x.resumo).slice(0,300):'',nota:x.note||''}))}}
+function expMd(){const D=expData(),mdE=s=>String(s).replace(/([\[\]\\`*_])/g,'\\$1').replace(/\s+/g,' ').trim();
+ const dt=new Date().toLocaleString('pt-PT',{dateStyle:'medium',timeStyle:'short'});
+ return'# Links para «'+D.objetivo+'»\n\n_Exportado do crawler em '+dt+' · '+D.links.length+' links reais · cor = heurística pelo endereço (não é análise de segurança nem do VirusTotal)_\n\n'+
+  D.links.map((l,i)=>(i+1)+'. ['+mdE(l.titulo||l.url)+']('+l.url.replace(/\)/g,'%29')+') — '+[l.dominio,l.fonte,l.cor+' '+l.pontuacao].filter(Boolean).join(' · ')+(l.resumo?'\n   > '+mdE(l.resumo):'')+(l.nota?'\n   📝 '+mdE(l.nota):'')).join('\n')+'\n'}
+function slug(){const G=GCX.getGoal();return((G&&G.g)||'links').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)||'links'}
+function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())}
+function say(s){if(exSt){exSt.textContent=s;clearTimeout(say._t);say._t=setTimeout(()=>{exSt.textContent=''},2200)}}
+function dl(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},10000)}
+function openEx(){if(!ex)return;const n=expItems().length;$('gclExInfo').textContent=n?(n+' links reais da lista visível'+(window.__gclFocusHost?' (domínio em foco: '+window.__gclFocusHost+')':'')+'.'):'Ainda não há links reais para exportar. Escreve um objetivo e toca em Procurar.';
+ ex.querySelectorAll('[data-ex]').forEach(b=>{if(['md','json','dmd','djson','share'].includes(b.dataset.ex))b.disabled=!n});
+ const sh=ex.querySelector('[data-ex=share]');if(sh)sh.hidden=!(navigator.share);
+ ex.hidden=false;exSt.textContent='';try{ex.querySelector('[data-ex=close]').focus()}catch(e){}}
+function closeEx(){if(ex)ex.hidden=true}
+if(ex){GCX.swipeClose&&GCX.swipeClose($('gclExGrab'),ex.querySelector('.box'),()=>{closeEx();ex.querySelector('.box').style.transform=''});
+ ex.addEventListener('click',async e=>{if(e.target===ex){closeEx();return}const b=e.target.closest('[data-ex]');if(!b)return;e.preventDefault();const k=b.dataset.ex;
+  try{
+   if(k==='close')closeEx();
+   else if(k==='md'){say(await GCX.copy(expMd())?'Markdown copiado ✓':'Não foi possível copiar')}
+   else if(k==='json'){say(await GCX.copy(JSON.stringify(expData(),null,2))?'JSON copiado ✓':'Não foi possível copiar')}
+   else if(k==='dmd'){dl(new Blob([expMd()],{type:'text/markdown;charset=utf-8'}),'links-'+slug()+'-'+stamp()+'.md');say('Ficheiro .md pronto ✓')}
+   else if(k==='djson'){dl(new Blob([JSON.stringify(expData(),null,2)],{type:'application/json'}),'links-'+slug()+'-'+stamp()+'.json');say('Ficheiro .json pronto ✓')}
+   else if(k==='share'){await navigator.share({title:'Links para «'+((GCX.getGoal()||{}).g||'')+'»',text:expMd()});say('Partilhado ✓')}
+   else if(k==='png'){const c=document.createElement('canvas'),s=2,W=Gcv.width,H=Gcv.height;c.width=W*s;c.height=(H+26)*s;const x=c.getContext('2d');
+     x.scale(s,s);x.fillStyle='#0d1117';x.fillRect(0,0,W,H+26);x.drawImage(Gcv,0,26,W,H);x.fillStyle='#e6edf3';x.font='600 13px '+GFONT;x.textBaseline='middle';
+     x.fillText('Grafo por domínio · «'+((GCX.getGoal()||{}).g||'')+'» · '+Gnodes.length+' domínios',10,13);
+     const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){say('Não foi possível gerar a imagem');return}
+     const f=new File([blob],'grafo-'+slug()+'-'+stamp()+'.png',{type:'image/png'});
+     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});say('Partilhado ✓');return}catch(er){if(er&&er.name==='AbortError')return}}
+     dl(blob,f.name);say('Imagem pronta ✓')}
+  }catch(err){if(!(err&&err.name==='AbortError'))say('Não foi possível concluir')}});
+}
+$('gclExBtn').addEventListener('click',e=>{e.preventDefault();openEx()});
+/* v20: atalhos de teclado (Magic Keyboard no iPad) */
+const kb=$('gclKb');function kbItems(){return[...list.querySelectorAll('li:not(.gclSec)')].filter(li=>li.querySelector('a.o,span.o'))}
+function kbMove(d){const L=kbItems();if(!L.length)return;kbi=gcl(kbi<0?(d>0?0:L.length-1):kbi+d,0,L.length-1);L.forEach((li,i)=>li.classList.toggle('kb',i===kbi));{const a=L[kbi].querySelector('a.o');kbUrl=a?a.getAttribute('href'):''}try{L[kbi].scrollIntoView({block:'nearest'})}catch(e){}}
+function kbCur(){const L=kbItems();return kbi>=0?L[kbi]:null}
+function openKb(v){if(kb)kb.hidden=!v;if(v){try{$('gclKbX').focus()}catch(e){}}}
+if($('gclKbX'))$('gclKbX').addEventListener('click',()=>openKb(false));if(kb)kb.addEventListener('click',e=>{if(e.target===kb)openKb(false)});
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+ const tg=e.target,inField=!!(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||'')||tg.isContentEditable)),isQ=tg&&tg.id==='gclQ',k=e.key;
+ const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
+ if(k==='Escape'){
+  if(document.getElementById('gclPeek'))return;
+  if(kb&&!kb.hidden){stop();openKb(false);return}
+  if(ex&&!ex.hidden){stop();closeEx();return}
+  if(!dr.hidden){stop();if(inField&&tg.id!=='goal'&&(tg.value||'')){tg.value='';last='';paint(1);return}if(inField)tg.blur();else open_(false)}
+  return}
+ if(document.getElementById('gclPeek')||(ex&&!ex.hidden)||(kb&&!kb.hidden))return;
+ if(inField&&!isQ)return;
+ if(k==='/'&&!inField){stop();if(dr.hidden)open_(true);const q=$('gclQ');if(q){q.focus();try{q.select()}catch(_){}}return}
+ if(k==='?'&&!inField){stop();openKb(true);return}
+ if(dr.hidden)return;
+ if(k==='ArrowDown'||k==='ArrowUp'){stop();kbMove(k==='ArrowDown'?1:-1);return}
+ if(k==='Enter'&&kbCur()){const a=kbCur().querySelector('a.o');if(a){stop();a.click()}return}
+ if(inField)return;
+ if(k==='i'||k==='I'){const li=kbCur();if(li){stop();const a=li.querySelector('a.o,span.o'),b=li.querySelector('b');try{GCX.peekLink({t:b?b.textContent:'',u:a.getAttribute('href')||'',host:li.dataset.host||''})}catch(err){}}return}
+ if(k==='g'||k==='G'){stop();fitGraph();return}
+ if(k==='d'||k==='D'){stop();$('gclGrp').click();return}
+ if(k==='e'||k==='E'){stop();openEx();return}
+},true);
 /* Isolar gestos: scroll do drawer não move o canvas; bloquear swipe-back horizontal */
 const trap=(e)=>{e.stopPropagation()};
 ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel','wheel','gesturestart','gesturechange'].forEach(t=>{
-  dr.addEventListener(t,trap,{passive:true,capture:true});
-  bd.addEventListener(t,trap,{passive:true,capture:true});
-  tab.addEventListener(t,trap,{passive:true,capture:true});
+  dr.addEventListener(t,trap,{passive:true});   /* fase de bolha: o grafo e a lista recebem os ponteiros primeiro */
+  bd.addEventListener(t,trap,{passive:true});
+  tab.addEventListener(t,trap,{passive:true});
 });
 /* Impedir overscroll horizontal (Safari back) a partir da barra */
 dr.addEventListener('touchmove',e=>{
@@ -2147,7 +2298,7 @@ dr.addEventListener('touchmove',e=>{
 dr.addEventListener('touchstart',e=>{const t=e.touches[0];dr._tx=t.clientX;dr._ty=t.clientY},{passive:true});
 dr.addEventListener('touchend',()=>{dr._tx=dr._ty=0},{passive:true});
 ['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>{if(!dr.hidden){paint(1);try{if(n==='gc-goal')list.scrollTop=0}catch(e){}}else paint()}));
-window.__gclGraph={get nodes(){return Gnodes},goDomain,syncGraph};
+window.__gclGraph={get nodes(){return Gnodes},goDomain,syncGraph,view:Gv,pins:Gpin,fit:fitGraph,get running(){return !!Gloop},get frames(){return Gframes}};
 setInterval(()=>{if(!document.hidden){paint();paintStop();paintGoalLive()}},1000);paint();paintHist();})();
 </script>
 </body>
