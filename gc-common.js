@@ -56,9 +56,18 @@ async function copy(t){try{await navigator.clipboard.writeText(t);return true}ca
 
 /* ---- Fontes públicas (CORS verificado) e objetivo partilhado ---- */
 const strip=s=>String(s||'').replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/&#0?39;/g,"'").trim();
-async function j(sig,u){const c=new AbortController(),t=setTimeout(()=>c.abort('timeout'),15000),on=()=>c.abort('cancel');if(sig){if(sig.aborted)throw new Error('cancelado');sig.addEventListener('abort',on)}
- try{const r=await fetch(u,{signal:c.signal});if(!r.ok&&r.status!==202)throw new Error('HTTP '+r.status);return await r.json()}
- catch(e){throw new Error(sig&&sig.aborted?'cancelado':c.signal.aborted?'sem resposta (15 s)':(navigator.onLine?e.message:'sem internet'))}finally{clearTimeout(t);sig&&sig.removeEventListener('abort',on)}}
+async function j1(sig,u){const c=new AbortController(),t=setTimeout(()=>c.abort('timeout'),15000),on=()=>c.abort('cancel');if(sig){if(sig.aborted)throw new Error('cancelado');sig.addEventListener('abort',on)}
+ try{const r=await fetch(u,{signal:c.signal});if(!r.ok&&r.status!==202){const er=new Error('HTTP '+r.status);er.http=r.status;throw er}return await r.json()}
+ catch(e){if(e&&e.http)throw e;throw new Error(sig&&sig.aborted?'cancelado':c.signal.aborted?'sem resposta (15 s)':(navigator.onLine?e.message:'sem internet'))}finally{clearTimeout(t);sig&&sig.removeEventListener('abort',on)}}
+/* Uma segunda tentativa quando a rede falha ou a fonte responde 5xx/429 (ex.: Internet Archive lento). Nunca em 4xx definitivos. */
+async function j(sig,u){try{return await j1(sig,u)}catch(e){
+ if(sig&&sig.aborted)throw e;
+ const m=String(e&&e.message||'');
+ if(e&&e.http&&e.http<500)throw e;
+ if(/HTTP 4\d\d/.test(m))throw e;
+ await new Promise(r=>setTimeout(r,700));
+ if(sig&&sig.aborted)throw e;
+ return j1(sig,u)}}
 const E=encodeURIComponent;
 // cada fonte: nome, autoridade (0–20), função que devolve [{t,u,s}]
 function wikiSrc(lang,label,auth){return [label,auth,async (q,sig)=>{
@@ -93,9 +102,67 @@ wikiSrc('es','Wikipédia (es)',14),
 ['Stack Overflow',10,async (q,sig)=>{const d=await j(sig,`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${E(q)}&site=stackoverflow&pagesize=20&filter=default`);
   return (d.items||[]).filter(x=>x&&x.link).map(x=>({t:strip(x.title)||x.link,u:x.link,s:(x.score||0)+' votos · '+(x.tags||[]).slice(0,3).join(', ')}))}],
 ['GitHub',10,async (q,sig)=>(await j(sig,`https://api.github.com/search/repositories?q=${E(q)}&per_page=20`)).items.map(x=>({t:x.full_name,u:x.html_url,s:(x.description||'')+' · ★'+x.stargazers_count}))],
+['Wikivoyage (en)',11,async (q,sig)=>{const d=await j(sig,`https://en.wikivoyage.org/w/api.php?action=query&list=search&srsearch=${E(contentWords(q).join(' ')||q)}&format=json&origin=*&srlimit=8&srprop=snippet`);
+  return ((d.query&&d.query.search)||[]).map(x=>({t:x.title,u:'https://en.wikivoyage.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))}],
+['Wikivoyage (pt)',11,async (q,sig)=>{const d=await j(sig,`https://pt.wikivoyage.org/w/api.php?action=query&list=search&srsearch=${E(contentWords(q).join(' ')||q)}&format=json&origin=*&srlimit=8&srprop=snippet`);
+  return ((d.query&&d.query.search)||[]).map(x=>({t:x.title,u:'https://pt.wikivoyage.org/wiki/'+E(x.title.replace(/ /g,'_')),s:strip(x.snippet)}))}],
+['Stack Exchange (Gaming)',10,async (q,sig)=>{const d=await j(sig,`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${E(contentWords(q).join(' ')||q)}&site=gaming&pagesize=12&filter=default`);
+  return (d.items||[]).filter(x=>x&&x.link).map(x=>({t:strip(x.title)||x.link,u:x.link,s:(x.score||0)+' votos · '+(x.tags||[]).slice(0,3).join(', ')}))}],
+wikiExtSrc('en','Ligações citadas na Wikipédia (en)'),
+wikiExtSrc('pt','Ligações citadas na Wikipédia (pt)'),
 ['Hacker News',8,async (q,sig)=>(await j(sig,`https://hn.algolia.com/api/v1/search?query=${E(q)}&hitsPerPage=20&tags=story`)).hits.filter(x=>x.url||x.objectID).map(x=>({t:x.title||x.story_title||'(sem título)',u:x.url||'https://news.ycombinator.com/item?id='+x.objectID,s:(x.points||0)+' pontos'}))]];
 
-async function searchAll(q,sig,cb){await Promise.allSettled(SRC.map(async([n,a,f])=>{try{const raw=await f(q,sig);const r=(Array.isArray(raw)?raw:[]).filter(x=>x&&x.u).map(x=>({...x,src:n,auth:a}));cb(n,{s:r.length+' resultados',ok:1,n:r.length},r)}catch(e){cb(n,{s:'erro ('+e.message+')',err:1},null)}}))}
+
+const STOPW=new Set('a o os as um uma uns umas de da do das dos e em no na nos nas por para com sem ao aos the of and or to in on for from with by an is at as how what best top como mais seu sua seus suas que qual quais ou'.split(' '));
+const GENERIC=new Set('receitas receita guia guias melhores melhor best top como how dicas dica tutorial tutoriais review reviews comprar preco preço precos online gratis free'.split(' '));
+function contentWords(q){return fold(q).split(/\s+/).filter(w=>w&&!STOPW.has(w)&&(w.length>=2||/\d/.test(w)))}
+function queryVariants(q){const cw=contentWords(q),out=[],add=s=>{s=String(s||'').trim();if(s&&!out.some(x=>fold(x)===fold(s)))out.push(s)};
+ add(q); if(cw.length) add(cw.join(' '));
+ if(cw.length>=3){ if(GENERIC.has(cw[0])) add(cw.slice(1).join(' ')); add(cw.slice(0,2).join(' ')); add(cw.slice(-2).join(' ')); }
+ return out.slice(0,4)}
+function wordHit(hay,w){return expand(w).some(a=>a&&hasWord(hay,a))}
+function distinctiveWords(q){const cw=contentWords(q);const d=cw.filter(w=>!GENERIC.has(w));return d.length?d:cw}
+/* Mantém um resultado só se falar do objetivo. Palavras genéricas (receitas, guia…) não contam sozinhas. */
+function relevantEnough(q,x){if(x&&x.via)return true;const dw=distinctiveWords(q);if(!dw.length)return true;
+ const titleUrl=fold([x.t||x.titulo||'',x.u||x.url||''].join(' '));
+ const hay=fold([x.t||x.titulo||'',x.s||x.resumo||'',x.u||x.url||''].join(' '));
+ let hits=0,titleHits=0;dw.forEach(w=>{if(wordHit(hay,w))hits++;if(wordHit(titleUrl,w))titleHits++});
+ const need=dw.length>=3?2:dw.length>=2?2:1;
+ return hits>=need && titleHits>=1}
+function realUrl(u){try{const x=new URL(String(u||''));if(x.protocol!=='http:'&&x.protocol!=='https:')return false;const h=x.hostname.replace(/^www\./i,'').toLowerCase();
+ if(!h||h==='grok.x'||h==='wiki.org'||/\.onion$/i.test(h))return false;return true}catch(e){return false}}
+function wikiExtSrc(lang,label){return [label,11,async (q,sig)=>{
+  const sq=contentWords(q).join(' ')||q;
+  const d=await j(sig,`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${E(sq)}&format=json&origin=*&srlimit=8&srprop=snippet`);
+  const dw=distinctiveWords(q);const pages=((d.query&&d.query.search)||[]).map(x=>({title:x.title,s:strip(x.snippet)})).filter(p=>relevantEnough(q,{t:p.title,s:p.s,u:''})).slice(0,3);
+  const out=[],seen=new Set();
+  for(const p of pages){
+    if(sig&&sig.aborted)break;
+    let e;try{e=await j(sig,`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extlinks&ellimit=40&titles=${E(p.title)}&format=json&origin=*`)}catch(err){continue}
+    const pg=Object.values((e.query&&e.query.pages)||{})[0];
+    ((pg&&pg.extlinks)||[]).forEach(l=>{const u=l['*']||l.url||'';if(!realUrl(u)||seen.has(u))return;
+      let h='';try{h=new URL(u).hostname.replace(/^www\./i,'')}catch(_){}
+      if(/(^|\.)(wikipedia|wikimedia|wikidata|wiktionary|mediawiki)\.org$/i.test(h))return;
+      if(/web\.archive\.org\/web\/\d+\/https?:/i.test(u))return;
+      if(/(^|\.)(semanticscholar\.org|worldcat\.org|doi\.org)$/i.test(h)&&/api\.semanticscholar|worldcat/i.test(u))return;
+      if(/api\.semanticscholar\.org/i.test(h))return; /* cópia arquivada de outro link já listado */
+      seen.add(u);let path='';try{const z=new URL(u);path=decodeURIComponent(z.pathname).replace(/\/$/,'')}catch(_){}
+      out.push({t:(h+(path&&path!=='/'?path:'')).slice(0,110),u,s:'Citado na Wikipédia ('+lang+'): '+p.title,via:p.title})});
+  }
+  return out.slice(0,30)}]}
+
+async function searchAll(q,sig,cb){const variants=queryVariants(q);await Promise.allSettled(SRC.map(async([n,a,f])=>{try{
+  const bag=[],seen=new Set();let lastErr=null,okAny=0;
+  const jobs=/citadas na Wikipédia|Wikivoyage|Gaming|OpenAlex/.test(n)?[variants[1]||q]:variants;
+  for(const qq of jobs){ if(sig&&sig.aborted)break;
+    try{const raw=await f(qq,sig);okAny=1;(Array.isArray(raw)?raw:[]).forEach(x=>{if(!x||!x.u||!realUrl(x.u))return;const k=canon(x.u);if(seen.has(k))return;seen.add(k);bag.push({...x,src:n,auth:a})})}
+    catch(e){lastErr=e;if(sig&&sig.aborted)break}
+  }
+  if(!okAny&&lastErr)throw lastErr;
+  const kept=bag.filter(x=>/duckduckgo/i.test(n)||relevantEnough(q,x));
+  const dropped=bag.length-kept.length;
+  cb(n,{s:kept.length+' resultados'+(dropped?' · '+dropped+' fora do objetivo':''),ok:1,n:kept.length},kept)
+ }catch(e){cb(n,{s:'erro ('+e.message+')',err:1},null)}}))}
 const GK='gc_goal_v1',GS='gc_goal_status_v1',FK='gc_found_v1',GU='gc_goal_user_v1';
 const DEFAULT_GOALS=/^(web\s*crawler|webcrawler|crawler|spider)$/i;
 function isDefaultGoal(g){return DEFAULT_GOALS.test(String(g||'').trim().toLowerCase().replace(/\s+/g,' '))}
@@ -128,7 +195,8 @@ const SYN=[['porta','portas','door','doors','gate','gates','portal','portals','p
 ['mapa','map','maps','cartografia'],['comida','food','alimento','cozinhar','cooking'],
 ['arte','art','arts','artista','artist'],['pessoa','person','people','gente'],
 ['crianca','criancas','child','children','kid','kids'],['trabalho','work','emprego','job','jobs'],
-['internet','web'],['aranha','spider','spiders','crawler','rastreio','rastreador']];
+['internet','web'],['aranha','spider','spiders','crawler','rastreio','rastreador'],
+['lapas','lapa','limpet','limpets'],['acores','azores','acoriano','acoriana','acorianos','azorean'],['receitas','receita','recipe','recipes']];
 const SYNMAP=(()=>{const m={};SYN.forEach(g=>g.forEach(w=>{m[w]=g}));return m})();
 function fold(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
 function expand(w){const a=new Set([w]);(SYNMAP[w]||[]).forEach(x=>a.add(x));if(w.length>3&&w.endsWith('s'))a.add(w.slice(0,-1));else if(w.length>2)a.add(w+'s');return [...a]}
@@ -146,8 +214,13 @@ function relevance(q,t,s,u){q=fold(q);const why=[];if(!q)return{r:0,why:['sem te
  if(!hits){r-=22;why.push('−22 irrelevante para o objetivo')}
  if(sum.length>40){r+=6;why.push('+6 tem descrição')}
  return{r:Math.max(0,Math.min(100,r)),why}}
+function coverage(q,t,s,u){const dw=distinctiveWords(q);if(!dw.length)return 1;const hay=fold([t||'',s||'',u||''].join(' '));let h=0;dw.forEach(w=>{if(wordHit(hay,w))h++});return h/dw.length}
 function rank(q,url,o){o=o||{};const S=safety(url,{demo:!!o.demo,fav:!!o.fav});const R=relevance(q,o.t||o.titulo||'',o.s||o.resumo||o.res||'',url);
- let sc=q?Math.round(S.s*.4+R.r*.6):S.s;if(o.demo)sc=Math.round(sc*.45);if(o.fav)sc=Math.min(100,sc+8);
+ let sc=q?Math.round(S.s*.4+R.r*.6):S.s;
+ if(q){const cov=coverage(q,o.t||o.titulo||'',o.s||o.resumo||o.res||'',url);sc=Math.round(sc*(0.55+0.45*cov));R.why.push('cobertura do objetivo '+Math.round(cov*100)+'%');
+  const dw=distinctiveWords(q), uh=fold(url); let uhits=0; dw.forEach(w=>{if(wordHit(uh,w))uhits++});
+  if(dw.length>=2 && uhits>=2){sc=Math.min(100,sc+12);R.why.push('+12 endereço contém o objetivo')}}
+ if(o.demo)sc=Math.round(sc*.45);if(o.fav)sc=Math.min(100,sc+8);
  return{sc:Math.max(0,Math.min(100,sc)),c:S.color,seg:S.s,rel:R.r,why:S.why.concat(R.why),line:S.line,danger:S.danger}}
 function getHist(){try{const a=JSON.parse(localStorage.getItem(GH));return(Array.isArray(a)?a:[]).map(x=>String(x||'').trim()).filter(x=>x&&!isDefaultGoal(x)).filter((x,i,arr)=>arr.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).slice(0,8)}catch(e){return[]}}
 function pushHist(g){g=String(g||'').trim();if(!g||isDefaultGoal(g))return;try{localStorage.setItem(GH,JSON.stringify([g,...getHist().filter(x=>x.toLowerCase()!==g.toLowerCase())].slice(0,8)))}catch(e){}emit('gc-hist')}
@@ -159,7 +232,10 @@ function isFav(u){const cu=canon(u);return!!cu&&listSaved().some(x=>x.f&&canon(x
 function toggleFav(t,u){const cu=canon(u);if(!cu)return false;let L=listSaved(),i=L.findIndex(x=>canon(x.u)===cu);
  if(i>=0){L[i].f=!L[i].f;if(t&&!L[i].t)L[i].t=t}else L.unshift({t:t||cu,u:cu,f:true});
  try{localStorage.setItem(LK,JSON.stringify(L.slice(0,200)))}catch(e){}emit('gc-fav');return isFav(cu)}
-function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const have=new Set(F.map(x=>canon(x.url)));items.forEach(x=>{const u=canon(x.u);if(!u||have.has(u))return;have.add(u);F.push({k:u,titulo:x.t,url:u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
+function storeFound(g,items){try{let F=JSON.parse(localStorage.getItem(FK)||'[]');const idx=new Map();F.forEach((x,i)=>{if(x&&x.url)idx.set(canon(x.url),i)});
+ items.forEach(x=>{if(!x||!realUrl(x.u))return;const u=canon(x.u);if(!u)return;
+  if(idx.has(u)){const old=F[idx.get(u)]; if(old&&String(old.objetivo||'').toLowerCase()!==String(g||'').toLowerCase()){old.objetivo=g;old.origem='objetivo «'+g+'» · '+(x.src||old.fonte||'');if(x.t)old.titulo=x.t;if(x.s)old.resumo=String(x.s).slice(0,200);if(x.src)old.fonte=x.src} return}
+  idx.set(u,F.length);F.push({k:u,titulo:x.t,url:u,resumo:(x.s||'').slice(0,200),fonte:x.src,objetivo:g,hora:Date.now(),origem:'objetivo «'+g+'» · '+x.src})});
  localStorage.setItem(FK,JSON.stringify(F.slice(-800)));emit('gc-found')}catch(e){}}
 let gAC,gT;
 function runGoal(g){clearTimeout(gT);if(gAC)gAC.abort();g=String(g||'').trim();if(!g)return;gT=setTimeout(async()=>{gAC=new AbortController();const sig=gAC.signal,st={g,state:'a procurar…',src:{},n:0,t:Date.now()};
@@ -191,17 +267,17 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v20';
+const VER='v21';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v20')return;sessionStorage.setItem('gc_sw_rel','v20')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v21')return;sessionStorage.setItem('gc_sw_rel','v21')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=21').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});
