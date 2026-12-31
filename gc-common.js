@@ -203,7 +203,10 @@ function expand(w){const a=new Set([w]);(SYNMAP[w]||[]).forEach(x=>a.add(x));if(
 function hasWord(hay,w){if(!w)return false;return (' '+hay+' ').indexOf(' '+w+' ')>=0}
 function hostOf(u){try{return new URL(u).hostname.replace(/^www\./i,'').toLowerCase()}catch(e){return ''}}
 function isOnion(u){return /\.onion$/i.test(hostOf(u)||u)}
-function favicon(u){const h=hostOf(u);return(!h||/\.onion$/i.test(h))?'':'https://icons.duckduckgo.com/ip3/'+h+'.ico'}
+function favicon(u){const h=hostOf(u);if(!h||/\.onion$/i.test(h))return '';
+ /* No Android, ícone local: evita pedidos antes da procura e erros 404 de favicons inexistentes. */
+ if(/Android/i.test(navigator.userAgent))return 'icon.svg';
+ return 'https://icons.duckduckgo.com/ip3/'+h+'.ico'}
 function relevance(q,t,s,u){q=fold(q);const why=[];if(!q)return{r:0,why:['sem termo']};
  const title=fold(t),sum=fold(s),url=fold(u).replace(/https?|www/g,' ');
  const words=q.split(/\s+/).filter(w=>w.length>=2);let r=16,hits=0;
@@ -267,17 +270,17 @@ function bindGoal(el,opts){if(!el||el._gcBound)return;el._gcBound=1;opts=opts||{
  addEventListener('gc-goal',()=>{const G=hasUserGoal()?getGoal():null;if(document.activeElement!==el)el.value=G?G.g:''});
  const G0=hasUserGoal()?getGoal():null;if(G0&&document.activeElement!==el)el.value=G0.g;else if(!G0)el.value='';
 }
-const VER='v21';
+const VER='v22';
 migrateGoal();
 addEventListener('pageshow',migrateGoal);
 function registerSW(){if(!('serviceWorker' in navigator))return;
  let had=navigator.serviceWorker.controller,reloading=0;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!had){had=navigator.serviceWorker.controller;return} /* primeira activação: não recarrega */
-  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v21')return;sessionStorage.setItem('gc_sw_rel','v21')}catch(e){}
+  if(reloading)return;try{if(sessionStorage.getItem('gc_sw_rel')==='v22')return;sessionStorage.setItem('gc_sw_rel','v22')}catch(e){}
   reloading=1;location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=21').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js?v=22').then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerSW);else registerSW();
 addEventListener('storage',e=>{if(e.key===GK)emit('gc-goal');if(e.key===GS)emit('gc-goal-status');if(e.key===FK)emit('gc-found')});

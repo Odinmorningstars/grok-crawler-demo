@@ -300,7 +300,7 @@
   @media (prefers-reduced-motion: reduce) { #gclEx *, #gclKb * { transition:none !important; } }
 
 </style>
-</head>
+<script>(function(){if(!/Android/i.test(navigator.userAgent))return;var h=document.documentElement;h.classList.add('gc-and');if(Math.min(screen.width||innerWidth,screen.height||innerHeight)<=600||innerWidth<=500)h.classList.add('gc-phone');h.classList.add(innerWidth>innerHeight?'gc-land':'gc-port');var l=document.createElement('link');l.rel='stylesheet';l.href='gc-android.css?v=22';document.head.appendChild(l);var s=document.createElement('script');s.src='gc-android.js?v=22';s.async=false;document.head.appendChild(s);})();</script></head>
 <body class="landscape th-noite">
 <div id="safe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)"></div>
 <canvas id="bg"></canvas>
@@ -494,8 +494,9 @@
     if (mini.width !== Math.round(w*d) || mini.height !== Math.round(h*d)) { mini.width = Math.round(w*d); mini.height = Math.round(h*d); }
     mctx.setTransform(d,0,0,d,0,0); miniDirty = true;
   }
+  const androidPhone = () => document.documentElement.classList.contains('gc-phone');
   function computeLayout(){
-    portrait = H > W;
+    portrait = androidPhone() ? document.documentElement.classList.contains('gc-port') : H > W;
     document.body.classList.toggle('portrait', portrait); document.body.classList.toggle('landscape', !portrait);
     document.body.classList.toggle('sheet-open', portrait && !$('panel').classList.contains('closed'));
     const top = $('top').getBoundingClientRect(), hs = $('hint').style;
@@ -503,6 +504,7 @@
     if (portrait) { hs.left = '50%'; hs.maxWidth = ''; }
     else { const pl = $('panel').getBoundingClientRect().left; hs.left = (pl/2) + 'px'; hs.maxWidth = Math.max(300, pl - 40) + 'px'; }
     document.documentElement.style.setProperty('--panelTop', (top.bottom + 4) + 'px');
+    if (androidPhone()) { androidLayout(top); return; }
     const hint = $('hint').getBoundingClientRect(), pan = $('panel').getBoundingClientRect();
     const cs = getComputedStyle($('safe'));   // margens seguras reais (barra inicial do iPad, etc.)
     const sal = parseFloat(cs.paddingLeft) || 0, sar = parseFloat(cs.paddingRight) || 0, sab = parseFloat(cs.paddingBottom) || 0;
@@ -520,6 +522,61 @@
     const gy1 = Math.min(free.y1, dock.top - 10);
     grok.style.left = ((free.x0 + free.x1)/2) + 'px'; grok.style.top = ((free.y0 + Math.max(free.y0 + 200, gy1))/2) + 'px';
     sizeMini();
+  }
+  function androidLayout(top){
+    const cs = getComputedStyle($('safe'));
+    const sal = parseFloat(cs.paddingLeft) || 0, sar = parseFloat(cs.paddingRight) || 0;
+    free.x0 = 8 + sal; free.x1 = W - 8 - sar;
+    free.y0 = top.bottom + 8;
+    const nav = $('gcnav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), pan = $('panel').getBoundingClientRect();
+    let bottom = nav.top;
+    if (!$('dock').classList.contains('gc-open')) bottom = Math.min(bottom, dock.top);
+    else bottom = Math.min(bottom, nav.top - (H > W || document.documentElement.classList.contains('gc-port') ? 54 : 0));
+    if ($('panel').classList.contains('closed')) bottom = Math.min(bottom, pan.top);
+    else bottom = Math.min(bottom, nav.top - (document.documentElement.classList.contains('gc-port') ? 54 : 0));
+    const ban = $('gclFocusBanner');
+    if (ban && !ban.hidden && document.body.classList.contains('gcl-focus')) {
+      document.documentElement.style.setProperty('--gc-bottom', Math.ceil(H - bottom + 4) + 'px');
+      bottom -= ban.getBoundingClientRect().height + 6;
+    }
+    free.y1 = Math.max(free.y0 + 48, bottom - 8);
+    const cols = (free.x1-free.x0) >= 620 ? 4 : (free.x1-free.x0) >= 460 ? 3 : 2;
+    const cw = Math.floor((free.x1-free.x0-(cols-1)*8)/cols);
+    document.documentElement.style.setProperty('--gc-cw',cw+'px');
+    grok.style.width = '78px';
+    // posição inicial; androidPlace coloca o GROK numa célula própria
+    grok.style.left = ((free.x0+free.x1)/2)+'px';
+    grok.style.top = ((free.y0+free.y1)/2)+'px';
+    sizeMini();
+  }
+  function androidPlace(list){
+    const fw=Math.max(1,free.x1-free.x0), fh=Math.max(1,free.y1-free.y0), gap=8;
+    const cols=fw>=1000?5:fw>=620?4:fw>=460?3:2;
+    const cw=Math.floor((fw-(cols-1)*gap)/cols);
+    document.documentElement.style.setProperty('--gc-cw',cw+'px');
+    const ch=52, rows=Math.max(1,Math.floor((fh+gap)/(ch+gap)));
+    const capacity=cols*rows;
+    const n=Math.min(list.length,Math.max(0,capacity-1));
+    const rowStep=rows>1?Math.min(ch+24,(fh-ch)/(rows-1)):0;
+    // GROK ocupa a célula central inferior entre as linhas utilizadas
+    const usedRows=Math.max(1,Math.min(rows,Math.ceil((n+1)/cols)));
+    const grokCell=usedRows*cols-1;
+    let i=0;
+    const ordered=list.slice().sort((a,b)=>(b.score||0)-(a.score||0));
+    for(let cell=0;cell<usedRows*cols;cell++){
+      const c=cell%cols,r=Math.floor(cell/cols);
+      const x=free.x0+c*(cw+gap),y=free.y0+r*rowStep;
+      if(cell===grokCell){grok.style.left=(x+cw/2)+'px';grok.style.top=(y+ch/2)+'px';continue;}
+      if(i>=n)continue;
+      const l=ordered[i++];
+      l.el.classList.remove('gc-offscreen');l.el.removeAttribute('aria-hidden');l.el.removeAttribute('tabindex');
+      l.el.style.left=x+'px';l.el.style.top=y+'px';
+      l.nx=(x-free.x0)/fw;l.ny=(y-free.y0)/fh;
+    }
+    for(;i<ordered.length;i++){const el=ordered[i].el;el.style.left='-999px';el.style.top='-999px';el.classList.add('gc-offscreen');el.setAttribute('aria-hidden','true');el.setAttribute('tabindex','-1');}
+    if (!ordered.length) { grok.style.left=((free.x0+free.x1)/2)+'px'; grok.style.top=(free.y0+Math.max(96,fh*.65))+'px'; }
+    if (S.target && S.target.link && S.target.link.el.classList.contains('gc-offscreen')) S.target=null;
+    return 0;
   }
   const overlaps = (a, b, m, my) => { if (my === undefined) my = m; return a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + my && a.y + a.h + my > b.y; };
   function grokBox(){ const r = grok.getBoundingClientRect(); return { x:r.left-34, y:r.top-30, w:r.width+68, h:r.height+60 }; }
@@ -745,7 +802,8 @@
     }
     const ordered = list.slice().sort((a, b) => (b.score||0) - (a.score||0) || (b.el.offsetWidth - a.el.offsetWidth));
     let laid = ordered, ov = 1, n = ordered.length;
-    while (n > 0) {
+    if (androidPhone()) { computeLayout(); androidPlace(ordered); ov=0; }
+    else while (n > 0) {
       const slice = ordered.slice(0, n);
       pickDensity(slice.length);
       const obst = obstacles();
@@ -776,6 +834,7 @@
   }
   // reorganiza os links existentes (mantém estado e classificação) quando a zona livre muda
   function relayoutLinks(){
+    if (androidPhone()) { androidPlace(links); measure(); miniDirty = true; return; }
     const prevD = dens; pickDensity(links.length || S.nLinks);
     if (prevD !== dens) links.forEach(l => { l.el.style.left = '-999px'; });
     layoutAll(links.slice().sort((p, q) => q.el.offsetWidth - p.el.offsetWidth), l => ({ nx:l.nx, ny:l.ny }));
@@ -1085,7 +1144,7 @@
   const penActive = () => P.down && P.type === 'pen' || performance.now() - penSeenT < 1200;
   const touches = new Map();                                 // dedos no palco (para pinça / toque a dois)
   let pinch = null, twoTap = null;
-  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav,#gclPeek,#gclFocusBanner,#gclEx,#gclKb'));
+  const isUI = el => !!(el && el.closest && el.closest('#top,#hint,#dock,#panel,#intro,#gclDr,#gclTab,#gclBd,#gcOff,#gcnav,#gclPeek,#gclFocusBanner,#gclEx,#gclKb,#gcWarn'));
 
   function setRBase(v, show){
     const old = S.Rbase; S.Rbase = clamp(Math.round(v), R_MIN, R_MAX);
@@ -1094,7 +1153,7 @@
   }
   function linkAt(x, y){       // alvo generoso (≥44px) para toques
     let best = null, bd = Infinity;
-    links.forEach(l => { const b = l.box; if (!b) return;
+    links.forEach(l => { const b = l.box; if (!b || l.el.classList.contains('gc-offscreen')) return;
       const dx = Math.max(b.left - 10 - x, 0, x - b.right - 10), dy = Math.max(b.top - 12 - y, 0, y - b.bottom - 12);
       const d = Math.hypot(dx, dy) + Math.hypot(l.cx - x, l.cy - y)*.001;
       if (dx === 0 && dy === 0 && d < bd) { bd = d; best = l; } });
@@ -1235,7 +1294,8 @@
 
   // bloquear gestos do iOS (zoom, duplo toque, lupa, menu de toque longo) fora do painel
   ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive:false }));
-  document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,#gclQ,#gclDom,#goalSrc,#gclPeek,#gclFocusBanner,#gclEx,#gclKb,input,textarea'))) e.preventDefault(); }, { passive:false });
+  document.addEventListener('touchmove', e => { if (document.documentElement.classList.contains('gc-phone') && e.target.closest && e.target.closest('#dock,#gclDr,#gcWarn,#gclPeek,#gclEx,#gclKb,#introCard,#gcMobExtra')) return;
+    if (!(e.target.closest && e.target.closest('#panelBody,#introCard,#goal,#goalBox,#gclDr,#gclL,#gclF,#gclQ,#gclDom,#goalSrc,#gclPeek,#gclFocusBanner,#gclEx,#gclKb,input,textarea'))) e.preventDefault(); }, { passive:false });
   document.addEventListener('touchstart', e => { if (e.touches.length > 1 && !isUI(e.target)) e.preventDefault(); }, { passive:false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => { const now = performance.now();
@@ -1250,7 +1310,7 @@
   function grokTarget(){ const r = grok.getBoundingClientRect(); return { x:r.left+r.width/2, y:r.top+r.height/2, kind:'grok' }; }
   function pickBusca(){
     if (S.rebuilding) return null;
-    const pool = links.filter(l => !l.visited);
+    const pool = links.filter(l => !l.visited && !l.el.classList.contains('gc-offscreen'));
     if (!pool.length) {
       const searching = window.GCX && GCX.isSearching && GCX.isSearching();
       if (!links.length || searching) {
@@ -1622,15 +1682,15 @@
     if (S.waiting) {
       const tx = (free.x0 + free.x1)/2, ty = free.y0 + 18, msg = 'À espera do objetivo · escreve e toca em Procurar';
       ctx.font = '600 14px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
-      const w = ctx.measureText(msg).width + 28;
+      const w = androidPhone() ? Math.min(ctx.measureText(msg).width + 28, free.x1-free.x0) : ctx.measureText(msg).width + 28;
       ctx.fillStyle = `rgba(${TH.acc},.92)`; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - w/2, ty - 4, w, 30, 15); else ctx.rect(tx - w/2, ty - 4, w, 30); ctx.fill();
-      ctx.fillStyle = '#06231b'; ctx.fillText(msg, tx, ty + 16);
+      ctx.fillStyle = '#06231b'; if (androidPhone()) ctx.fillText(msg, tx, ty + 16, Math.max(20,w-16)); else ctx.fillText(msg, tx, ty + 16);
     } else if (S.paused) {
       const tx = (free.x0 + free.x1)/2, ty = free.y0 + 18, msg = '⏸ PAUSADO · Espaço ou ▶ para continuar';
       ctx.font = '600 14px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
-      const w = ctx.measureText(msg).width + 28;
+      const w = androidPhone() ? Math.min(ctx.measureText(msg).width + 28, free.x1-free.x0) : ctx.measureText(msg).width + 28;
       ctx.fillStyle = `rgba(${TH.hot},.9)`; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - w/2, ty - 4, w, 30, 15); else ctx.rect(tx - w/2, ty - 4, w, 30); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(msg, tx, ty + 16);
+      ctx.fillStyle = '#fff'; if (androidPhone()) ctx.fillText(msg, tx, ty + 16, Math.max(20,w-16)); else ctx.fillText(msg, tx, ty + 16);
     }
   }
 
@@ -1773,7 +1833,7 @@
       const wasPortrait = lastOrient; computeLayout(); lastOrient = portrait;
       if (wasPortrait !== null && wasPortrait !== portrait) {
         // ao rodar: folha fechada em retrato, painel aberto em paisagem
-        $('panel').classList.toggle('closed', portrait); computeLayout();
+        $('panel').classList.toggle('closed', androidPhone() ? true : portrait); computeLayout();
         log(portrait ? '↻ retrato — links reorganizados' : '↻ paisagem — links reorganizados', true);
       }
       relayoutLinks();
@@ -2003,7 +2063,7 @@
   #gclDr{transition:transform .18s ease-out}
 }
 </style>
-<script src="gc-common.js?v=21"></script>
+<script src="gc-common.js?v=22"></script>
 <script>/* Extra (não muda o crawler): objetivo partilhado + barra de links detetados — iPad dedo/Pencil. */
 (()=>{const g=document.getElementById('goal'),$=id=>document.getElementById(id);if(!window.GCX)return;
 function paintStop(){const b=$('goalStop');if(!b)return;const searching=GCX.isSearching&&GCX.isSearching();
@@ -2140,7 +2200,9 @@ function nearest(p){let b=null,bd=1e9;const cx=Gcv.width/2*Gv.k+Gv.tx,cy=Gcv.hei
  Gnodes.forEach(n=>{const r=Math.max(16,Math.min(22,10+n.n*0.6)),d=Math.hypot(n.x*Gv.k+Gv.tx-p.x,n.y*Gv.k+Gv.ty-p.y);if(d<Math.max(24,r*Gv.k+6)&&d<bd){bd=d;b=n}});return b}
 function zoomAt(f,p){p=p||{x:Gcv.width/2,y:Gcv.height/2};const w=g2w(p),k=gcl(Gv.k*f,.5,4);Gv.k=k;Gv.tx=p.x-w.x*k;Gv.ty=p.y-w.y*k;Gfit=false;wakeGraph()}
 function setFocusHost(h){h=String(h||'');window.__gclFocusHost=(window.__gclFocusHost===h?'':h);last='';paint(1);wakeGraph();try{if(window.__grokCrawler&&__grokCrawler.applyHostFocus)__grokCrawler.applyHostFocus()}catch(e){}}
+function androidPhoneDrawer(){return document.documentElement.classList.contains('gc-phone');}
 function goDomain(id){if(id==='__obj'){list.scrollTop=0;return}
+ if(androidPhoneDrawer())dispatchEvent(new Event('gc-focus-android'));
  if(id) setFocusHost(id);
  const li=[...list.querySelectorAll('li[data-host]')].find(el=>el.dataset.host===id)||[...list.querySelectorAll('li')].find(el=>{const a=el.querySelector('a.o,span.o small,a.o small');const t=a?a.textContent:el.textContent;return t&&t.indexOf(id)>=0});
  if(li)try{li.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
@@ -2298,6 +2360,7 @@ dr.addEventListener('touchmove',e=>{
 dr.addEventListener('touchstart',e=>{const t=e.touches[0];dr._tx=t.clientX;dr._ty=t.clientY},{passive:true});
 dr.addEventListener('touchend',()=>{dr._tx=dr._ty=0},{passive:true});
 ['gc-found','gc-goal','gc-goal-status'].forEach(n=>addEventListener(n,()=>{if(!dr.hidden){paint(1);try{if(n==='gc-goal')list.scrollTop=0}catch(e){}}else paint()}));
+addEventListener('gc-android-graph',()=>{if(!dr.hidden&&dr.classList.contains('gc-show-graph')){const ow=Gcv.width,oh=Gcv.height;if(Gcv.clientWidth&& (ow!==Gcv.clientWidth||oh!==Gcv.clientHeight||!Gnodes.length)){syncGraph(Vlast.length?Vlast:Glast);fitGraph();wakeGraph(1);}else wakeGraph();}});
 window.__gclGraph={get nodes(){return Gnodes},goDomain,syncGraph,view:Gv,pins:Gpin,fit:fitGraph,get running(){return !!Gloop},get frames(){return Gframes}};
 setInterval(()=>{if(!document.hidden){paint();paintStop();paintGoalLive()}},1000);paint();paintHist();})();
 </script>
